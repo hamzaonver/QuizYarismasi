@@ -89,7 +89,11 @@
     <h2 class="h4 fw-bold mb-0">Sorular</h2>
     @if (canEditQuestions)
     {
-        <a class="btn btn-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id">+ Soru ekle</a>
+        <div class="d-flex gap-2">
+            @* Hafta 10: yapay zekâ ile otomatik soru üretimi *@
+            <a class="btn btn-outline-primary" asp-controller="Ai" asp-action="Generate" asp-route-quizId="@Model.Id">🤖 AI ile soru üret</a>
+            <a class="btn btn-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id">+ Soru ekle</a>
+        </div>
     }
 </div>
 
@@ -99,6 +103,7 @@
         <h3 class="h5 fw-bold">Bu quizde henüz soru yok</h3>
         <p>Yayınlamak için en az bir soru eklemelisin.</p>
         <a class="btn btn-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id">İlk soruyu ekle</a>
+        <a class="btn btn-outline-primary" asp-controller="Ai" asp-action="Generate" asp-route-quizId="@Model.Id">🤖 AI ile üret</a>
     </div>
 }
 

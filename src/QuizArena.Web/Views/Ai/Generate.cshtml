@@ -1,0 +1,147 @@
+@model AiGenerateViewModel
+@{
+    ViewData["Title"] = "AI ile soru üret";
+    var letters = "ABCDEF";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Quiz" asp-action="Index">Quizlerim</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Quiz" asp-action="Details" asp-route-id="@Model.QuizId">@Model.QuizTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">AI ile soru üret</li>
+    </ol>
+</nav>
+
+<div class="qa-card mb-4" style="max-width:820px;">
+    <h1 class="page-title h3">🤖 Yapay zekâ ile soru üret</h1>
+    <p class="page-subtitle">
+        Konuyu yaz, yapay zekâ çoktan seçmeli sorular önersin. Sorular <strong>hemen eklenmez</strong>:
+        önce kontrollerden geçer, sonra sen beğendiklerini seçip quize eklersin.
+    </p>
+
+    @if (Model.IsDemoMode)
+    {
+        @* Şeffaflık: anahtar yoksa gerçek AI çalışmıyor, bunu açıkça söylüyorum *@
+        <div class="alert alert-info small" id="ai-demo-mode">
+            <strong>Demo modu:</strong> Yapay zekâ API anahtarı tanımlı değil, bu yüzden gerçek model yerine
+            örnek <strong>çarpım soruları</strong> üretiliyor (konu ne olursa olsun). İçine bilerek 2 hatalı soru
+            konuyor ki doğrulamanın onları nasıl elediği görülsün. Gerçek yapay zekâ için
+            <code>QUIZARENA_AI_API_KEY</code> ortam değişkenini tanımlayın (bkz. README).
+        </div>
+    }
+
+    <form asp-action="Generate" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+        <input type="hidden" asp-for="QuizId" />
+
+        <div class="mb-3">
+            <label asp-for="Topic" class="form-label fw-semibold"></label>
+            <input asp-for="Topic" class="form-control" maxlength="100" placeholder="Ör: Güneş sistemi, kesirler, Kurtuluş Savaşı" />
+            <span asp-validation-for="Topic" class="text-danger small"></span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-4">
+                <label asp-for="GradeLevel" class="form-label fw-semibold"></label>
+                <select asp-for="GradeLevel" class="form-select">
+                    @for (int g = 1; g <= 12; g++)
+                    {
+                        <option value="@g">@g. sınıf</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="Difficulty" class="form-label fw-semibold"></label>
+                <select asp-for="Difficulty" class="form-select">
+                    @foreach (var d in AiRules.Difficulties)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="Count" class="form-label fw-semibold"></label>
+                <input asp-for="Count" type="number" min="1" max="10" class="form-control" />
+                <span asp-validation-for="Count" class="text-danger small"></span>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary fw-bold" id="generate-button">🤖 Soruları üret</button>
+        <a class="btn btn-link" asp-controller="Quiz" asp-action="Details" asp-route-id="@Model.QuizId">Vazgeç</a>
+    </form>
+</div>
+
+@if (Model.Generated)
+{
+    <div class="qa-card" style="max-width:820px;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h4 fw-bold mb-0">Önizleme</h2>
+            <span class="text-muted small" id="ai-summary">
+                Yapay zekâdan @Model.ReceivedCount soru geldi · @Model.Questions.Count tanesi kontrollerden geçti
+            </span>
+        </div>
+
+        @* Doğrulamada elenen sorular ve nedenleri *@
+        @if (Model.Warnings.Count > 0)
+        {
+            <div class="alert alert-warning small" id="ai-warnings">
+                <strong>Elenen sorular:</strong>
+                <ul class="mb-0">
+                    @foreach (var w in Model.Warnings)
+                    {
+                        <li>@w</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <p class="hint">Yapay zekâ da hata yapabilir. Soruları ve işaretli doğru cevabı <strong>okuyarak kontrol et</strong>, eklemek istemediklerinin işaretini kaldır. Ekledikten sonra soruları düzenleyebilirsin.</p>
+
+        <form asp-action="AddSelected" method="post">
+            <input type="hidden" name="QuizId" value="@Model.QuizId" />
+            <input type="hidden" name="TimeLimitSeconds" value="@Model.TimeLimitSeconds" />
+
+            @for (int i = 0; i < Model.Questions.Count; i++)
+            {
+                var q = Model.Questions[i];
+                <div class="ai-question mb-3">
+                    <label class="d-flex gap-2 align-items-start fw-bold">
+                        <input type="checkbox" class="form-check-input mt-1" name="Questions[@i].Selected" value="true" checked />
+                        <span>@(i + 1). @q.Text</span>
+                    </label>
+                    <input type="hidden" name="Questions[@i].Text" value="@q.Text" />
+                    <input type="hidden" name="Questions[@i].CorrectIndex" value="@q.CorrectIndex" />
+                    @for (int j = 0; j < q.Options.Count; j++)
+                    {
+                        <input type="hidden" name="Questions[@i].Options[@j]" value="@q.Options[j]" />
+                    }
+                    <ul class="option-list">
+                        @for (int j = 0; j < q.Options.Count; j++)
+                        {
+                            <li class="option-item opt-@(j + 1) @(j == q.CorrectIndex ? "correct" : "")">
+                                <span class="opt-letter">@letters[j]</span>
+                                <span>@q.Options[j]</span>
+                                @if (j == q.CorrectIndex)
+                                {
+                                    <span class="check">✓</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <button type="submit" class="btn btn-success fw-bold" id="add-selected">Seçilenleri quize ekle</button>
+            <span class="text-muted small ms-2">Süre: @Model.TimeLimitSeconds sn · Puan: 1000 (sonra değiştirebilirsin)</span>
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Yapay zekâ cevabı birkaç saniye sürebilir; butonu kilitleyip "Üretiliyor..." yaz
+        document.querySelector("form[action*='Generate']").addEventListener("submit", function () {
+            const btn = document.getElementById("generate-button");
+            btn.disabled = true;
+            btn.textContent = "Üretiliyor… (birkaç saniye sürebilir)";
+        });
+    </script>
+}

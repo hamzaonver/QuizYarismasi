@@ -183,3 +183,6 @@ main { flex: 1; }
 .feedback-card { border-left: 6px solid; }
 .feedback-correct { border-left-color: #16a34a; background: #f0fdf4; }
 .feedback-wrong { border-left-color: #f59e0b; background: #fffbeb; }
+
+/* ===== Hafta 10: AI ile soru üretimi önizlemesi ===== */
+.ai-question { border: 1px solid #e2e8f0; border-radius: 12px; padding: .75rem 1rem; }

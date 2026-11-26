@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using QuizArena.Business;
+using QuizArena.Business.Ai;
 using QuizArena.Business.Helpers;
 using QuizArena.Business.Services;
 using QuizArena.Data;
@@ -33,6 +34,18 @@ builder.Services.AddSingleton(authSettings);
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<SessionService>(); // Hafta 7
+
+// ---------- Hafta 10: Yapay zekâ ile soru üretimi ----------
+// API anahtarı KODDA ve appsettings.json'da YOK; sadece ortam değişkeninden okunuyor.
+// (Windows: setx QUIZARENA_AI_API_KEY "anahtar"  -> Visual Studio'yu yeniden başlat)
+var aiSettings = builder.Configuration.GetSection("Ai").Get<AiSettings>() ?? new AiSettings();
+aiSettings.ApiKey = Environment.GetEnvironmentVariable(AiSettings.ApiKeyEnvironmentVariable);
+builder.Services.AddSingleton(aiSettings);
+if (aiSettings.HasApiKey)
+    builder.Services.AddHttpClient<IAiClient, AnthropicAiClient>(); // gerçek yapay zekâ (REST API)
+else
+    builder.Services.AddSingleton<IAiClient, DemoAiClient>();       // anahtar yok -> demo modu
+builder.Services.AddScoped<AiQuestionService>();
 
 builder.Services.AddControllersWithViews(options =>
 {
@@ -75,9 +88,19 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("cevap", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonim",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromSeconds(10) }));
+
+    // Hafta 10: Yapay zekâ isteği ücretli ve servisin kendi hız sınırı var.
+    // Her öğretmen dakikada en fazla 5 kez soru üretebilir.
+    options.AddPolicy("ai", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.Identity?.Name ?? "anonim",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
+
+app.Logger.LogInformation(aiSettings.HasApiKey
+    ? "Yapay zekâ: gerçek API kullanılacak (model: {Model})"
+    : "Yapay zekâ: {EnvVar} tanımlı değil, DEMO modunda çalışıyor", aiSettings.HasApiKey ? aiSettings.Model : AiSettings.ApiKeyEnvironmentVariable);
 
 // ---------- Veritabanını hazırla ----------
 using (var scope = app.Services.CreateScope())

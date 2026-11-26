@@ -11,6 +11,18 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.10.0] — 26.11.2026 · Hafta 10 · Yapay zekâ ile otomatik soru üretimi
+
+### Eklendi
+- Quiz sayfasında **"🤖 AI ile soru üret"**: konu, sınıf düzeyi, zorluk ve soru sayısı girilir; Claude API'sine (REST) istem gönderilir.
+- İstem tasarımı tek yerde: `AiPromptBuilder` (sistem + kullanıcı istemi, numaralı kurallar, örnek JSON). Konu metni temizleniyor.
+- **Çıktı doğrulama** (`AiOutputValidator`): JSON ayıklama, eksik alan, çift doğru şık (`correctIndex` dizi), aynı şık, boş şık, "hepsi/hiçbiri", geçersiz numara, tekrar eden soru. Elenen soruların nedeni öğretmene gösteriliyor.
+- **Öğretmen onayı:** sorular önizlemede seçilip ekleniyor; eklerken Hafta 6'daki `QuizValidator` tekrar çalışıyor.
+- Hata yönetimi: 401, 403, 429, 5xx, 30 sn zaman aşımı, bağlantı yok, boş/anlamsız cevap.
+- API anahtarı sadece `QUIZARENA_AI_API_KEY` **ortam değişkeninden** okunuyor; yoksa **demo modu** (örnek çarpım soruları + bilerek 2 hatalı soru, ekranda açıkça yazıyor).
+- Öğretmen başına dakikada 5 üretim hız sınırı.
+- Entegrasyon testine Hafta 10 bölümü (test sırasında gerçek API çağrılmıyor).
+
 ## [0.9.0] — 26.11.2026 · Hafta 9 · Gerçek zamanlı iletişim (WebSocket)
 
 ### Eklendi

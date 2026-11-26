@@ -6,7 +6,7 @@
 #
 # Akış:  Hafta 4 veritabanı -> Hafta 5 kayıt/giriş/rol -> Hafta 6 quiz oluşturma
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
-#        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme
+#        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
 
@@ -86,6 +86,9 @@ if ($LASTEXITCODE -ne 0) {
 Baslik "2) Site geçici veritabanıyla açılıyor"
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:ConnectionStrings__Default = "Data Source=$testDb"
+# Hafta 10: Test sırasında gerçek yapay zekâ çağrılmasın (ücretli). Anahtar varsa geçici olarak gizle.
+$aiAnahtari = $env:QUIZARENA_AI_API_KEY
+$env:QUIZARENA_AI_API_KEY = $null
 $siteLog = Join-Path $PSScriptRoot "entegrasyon-site-log.txt"
 $web = Join-Path $root "src\QuizArena.Web"
 $site = Start-Process dotnet -ArgumentList "run --no-build --no-launch-profile --urls $url" -WorkingDirectory $web `
@@ -257,7 +260,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.9\.0") "Sayfanın altında sürüm numarası görünüyor (v0.9.0)"
+        Kontrol ($ana.Content -match "v0\.10\.0") "Sayfanın altında sürüm numarası görünüyor (v0.10.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -335,6 +338,38 @@ try {
         }
         Kontrol ($kodlar -contains 429) "Hız sınırı (rate limit) çalışıyor: çok hızlı istek gönderen 429 alıyor"
         Start-Sleep -Seconds 10   # sayaç sıfırlansın
+
+        # -------------------------------------------------------
+        Baslik "9) Hafta 10 - Yapay zekâ ile otomatik soru üretimi (demo modu)"
+        $f = Sayfa "/Quiz/Create" $ogretmenT
+        $q10 = Gonder "/Quiz/Create" @{ Title = "Hafta 10 AI Quizi"; Description = "Otomatik test"; DefaultTimeLimitSeconds = 20
+                                        __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        $quiz10 = (Adres $q10).Split("/")[-1]
+        Kontrol ($q10.Content -match "AI ile soru") "Quiz sayfasında 'AI ile soru üret' butonu var"
+        $ai = Sayfa "/Ai/Generate?quizId=$quiz10" $ogretmenT
+        Kontrol ($ai.Content -match "Demo modu") "Test sırasında API anahtarı kullanılmıyor, demo modu açıkça yazıyor (şeffaflık)"
+        $bosKonu = Gonder "/Ai/Generate" @{ QuizId = $quiz10; Topic = "a"; GradeLevel = 3; Difficulty = "Kolay"; Count = 50
+                                             __RequestVerificationToken = (Anahtar $ai.Content) } $ogretmenT
+        Kontrol ($bosKonu.Content -match "3-100 karakter" -and $bosKonu.Content -match "1-10 soru") "Geçersiz konu ve soru sayısı reddedildi"
+        $uret = Gonder "/Ai/Generate" @{ QuizId = $quiz10; Topic = "Çarpım tablosu"; GradeLevel = 3; Difficulty = "Kolay"; Count = 4
+                                          __RequestVerificationToken = (Anahtar $ai.Content) } $ogretmenT
+        Kontrol ($uret.Content -match "6 soru geldi" -and $uret.Content -match "4 tanesi kontrollerden geçti") "Yapay zekâdan 6 soru geldi, 4'ü kontrollerden geçti"
+        Kontrol ($uret.Content -match "birden fazla doğru şık" -and $uret.Content -match "boş şık var") "Hatalı AI çıktısı (çift doğru şık, boş şık) nedeniyle elendi"
+        $detay10 = Sayfa "/Quiz/Details/$quiz10" $ogretmenT
+        Kontrol ($detay10.Content -notmatch "kaçtır") "Üretilen sorular öğretmen onaylamadan quize eklenmedi"
+
+        # Önizlemedeki ilk 2 soruyu seç ve ekle (sayfadaki gizli alanlardan formu kur)
+        $form = @{ QuizId = $quiz10; TimeLimitSeconds = 20; __RequestVerificationToken = (Anahtar $uret.Content) }
+        foreach ($m in [regex]::Matches($uret.Content, 'name="(Questions\[\d+\]\.(?:Text|CorrectIndex|Options\[\d+\]))" value="([^"]*)"')) {
+            $form[$m.Groups[1].Value] = $m.Groups[2].Value
+        }
+        $form["Questions[0].Selected"] = "true"
+        $form["Questions[1].Selected"] = "true"
+        $ekle10 = Gonder "/Ai/AddSelected" $form $ogretmenT
+        Kontrol ($ekle10.Content -match "2 soru quize eklendi" -and ([regex]::Matches($ekle10.Content, "kaçtır")).Count -eq 2) "Öğretmenin seçtiği 2 soru quize eklendi (diğerleri eklenmedi)"
+
+        $baskaAi = Sayfa "/Ai/Generate?quizId=$quiz10" $ogretmen
+        Kontrol ($baskaAi.Content -notmatch "Soruları üret") "Başka öğretmen bu quiz için soru üretemiyor (sahiplik kontrolü)"
     }
 }
 catch {
@@ -347,6 +382,7 @@ finally {
     Start-Sleep -Seconds 1
     Remove-Item "$testDb*" -ErrorAction SilentlyContinue
     $env:ConnectionStrings__Default = $null
+    $env:QUIZARENA_AI_API_KEY = $aiAnahtari
 }
 
 Yaz ""

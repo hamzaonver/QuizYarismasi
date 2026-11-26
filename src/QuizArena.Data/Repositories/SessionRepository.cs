@@ -18,6 +18,8 @@ public class SessionRepository : Repository<QuizSession>, ISessionRepository
                     .ThenInclude(q => q.Options)
             .Include(s => s.Participants)
                 .ThenInclude(p => p.Answers) // Hafta 9: verilen cevaplar (kim cevapladı, puan)
+            .Include(s => s.Participants)
+                .ThenInclude(p => p.PowerCards) // Hafta 11: kullanılan güç kartları
             .FirstOrDefaultAsync(s => s.Id == sessionId);
 
         if (session != null)

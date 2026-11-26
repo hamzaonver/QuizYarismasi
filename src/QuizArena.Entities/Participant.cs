@@ -15,4 +15,5 @@ public class Participant : BaseEntity
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 
     public List<ParticipantAnswer> Answers { get; set; } = new();
+    public List<PowerCardUse> PowerCards { get; set; } = new(); // Hafta 11: kullandığı güç kartları
 }

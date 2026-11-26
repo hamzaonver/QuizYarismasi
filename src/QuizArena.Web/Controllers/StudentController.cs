@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using QuizArena.Business.Common;
 using QuizArena.Business.Services;
+using QuizArena.Entities.Enums;
 using QuizArena.Web.Hubs;
 using QuizArena.Web.Models;
 
@@ -102,8 +103,46 @@ public class StudentController : Controller
         // Öğretmen ekranında "12 / 20 kişi cevapladı" sayısı anında artsın
         await _notifier.AnswerCountChangedAsync(id, result.Data!.AnsweredCount, result.Data.ParticipantCount);
 
+        // Hafta 11: Herkes cevapladıysa soru kapandı, lider tablosu herkesin ekranında güncellensin
+        if (result.Data.QuestionClosed)
+            await _notifier.LeaderboardChangedAsync(id, result.Data.Leaderboard);
+
         TempData["Success"] = "Cevabın kaydedildi!";
         return RedirectToAction("Play", new { id });
+    }
+
+    // Hafta 11: Güç kartı kullan (2x Puan / 50:50 / +10 sn)
+    [HttpPost]
+    [EnableRateLimiting("cevap")]
+    public async Task<IActionResult> UsePowerCard(int id, PowerCardType cardType)
+    {
+        var result = await _sessionService.UsePowerCardAsync(id, StudentId, cardType);
+        if (!result.Success)
+        {
+            if (result.ErrorType == ErrorType.NotFound)
+                return NotFound();
+            if (result.ErrorType == ErrorType.Forbidden)
+                return Forbid();
+            TempData["Error"] = string.Join(" ", result.Errors);
+        }
+        return RedirectToAction("Play", new { id });
+    }
+
+    // Hafta 11: Lider tablosu (JSON). Süre bitince öğrenci ekranı buradan günceller.
+    [HttpGet]
+    public async Task<IActionResult> Leaderboard(int id)
+    {
+        var result = await _sessionService.GetStudentViewAsync(id, StudentId);
+        if (!result.Success)
+            return NotFound();
+
+        var s = result.Data!;
+        return Json(new
+        {
+            myRank = s.MyRank,
+            myScore = s.MyTotalScore,
+            top = s.TopPlayers.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score })
+        });
     }
 
     // Sayfa 3 saniyede bir bunu çağırıp oturum durumu değişti mi bakıyor.

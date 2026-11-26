@@ -18,7 +18,13 @@
 
     <div class="qa-card text-center mb-3">
         <h1 class="h4 fw-bold mb-1">@Model.QuizTitle</h1>
-        <p class="text-muted mb-0">Takma adın: <strong>@Model.MyNickname</strong> · Puanın: <strong id="my-score">@Model.MyTotalScore</strong></p>
+        <p class="text-muted mb-0">
+            Takma adın: <strong>@Model.MyNickname</strong> · Puanın: <strong id="my-score">@Model.MyTotalScore</strong>
+            @if (Model.Status != SessionStatus.Waiting)
+            {
+                <span> · Sıran: <strong id="my-rank">@Model.MyRank</strong> / @Model.ParticipantCount</span>
+            }
+        </p>
     </div>
 
     @* Hafta 9: Bir önceki sorunun sonucu. Soru kapandığı için doğru cevabı göstermek artık güvenli. *@
@@ -28,7 +34,10 @@
         <div class="qa-card feedback-card mb-3 @(r.IsCorrect ? "feedback-correct" : "feedback-wrong")">
             @if (r.IsCorrect)
             {
-                <p class="fw-bold mb-0">🎉 @r.QuestionNo. soruyu bildin! +@r.Points puan. Harika gidiyorsun!</p>
+                <p class="fw-bold mb-1">🎉 @r.QuestionNo. soruyu bildin! +@r.Points puan. Harika gidiyorsun!</p>
+                <p class="small mb-0">
+                    @(r.Doubled ? (r.Points / 2 - r.SpeedBonus) : (r.Points - r.SpeedBonus)) doğru cevap + @r.SpeedBonus hız bonusu@(r.Doubled ? " · 2x kartıyla ikiye katlandı ⚡" : "")
+                </p>
             }
             else if (r.Answered)
             {
@@ -37,7 +46,7 @@
             }
             else
             {
-                <p class="fw-bold mb-1">⏰ @r.QuestionNo. soruyu cevaplayamadın. Sıradakine hazır ol!</p>
+                <p class="fw-bold mb-1">⏰ @r.QuestionNo. soruyu cevaplayamadın. @(Model.Status == SessionStatus.Finished ? "Bir dahaki yarışmada yetişirsin!" : "Sıradakine hazır ol!")</p>
                 <p class="small mb-0">Doğru cevap: @r.CorrectOptionText</p>
             }
         </div>
@@ -64,6 +73,27 @@
             </div>
             <p class="fs-4 fw-bold mb-3">@q.Text</p>
 
+            @* Hafta 11: Güç kartları *@
+            @if (Model.ActiveCardText != null)
+            {
+                <div class="alert alert-primary py-2 small fw-bold" id="active-card">@Model.ActiveCardText</div>
+            }
+            @if (Model.CanUsePowerCard)
+            {
+                <div class="power-cards mb-3" id="power-cards">
+                    @foreach (var card in Model.PowerCards)
+                    {
+                        <form asp-action="UsePowerCard" asp-route-id="@Model.SessionId" method="post">
+                            <input type="hidden" name="cardType" value="@((int)card.Type)" />
+                            <button type="submit" class="power-card" disabled="@card.Used" title="@card.Description">
+                                <span class="power-card-name">@card.Name</span>
+                                <span class="power-card-desc">@(card.Used ? "Kullanıldı" : card.Description)</span>
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+
             @* Öğrenciye sadece şık metinleri geliyor, doğru cevap bilgisi gönderilmiyor.
                Hafta 9: Her şık bir buton. Basınca form sunucuya gider, kontroller orada yapılır. *@
             <form asp-action="Answer" asp-route-id="@Model.SessionId" method="post" id="answer-form">
@@ -71,9 +101,10 @@
                     @for (int i = 0; i < q.Options.Count; i++)
                     {
                         bool mine = Model.MyAnswerIndex == i;
+                        bool eliminated = Model.HiddenOptionIndexes.Contains(i); // 50:50 ile elendi
                         <button type="submit" name="optionIndex" value="@i"
-                                class="option-item option-button opt-@(i + 1) @(mine ? "selected" : "") @(answered && !mine ? "dimmed" : "")"
-                                disabled="@(!canAnswer)">
+                                class="option-item option-button opt-@(i + 1) @(mine ? "selected" : "") @(answered && !mine ? "dimmed" : "") @(eliminated ? "eliminated" : "")"
+                                disabled="@(!canAnswer || eliminated)">
                             <span class="opt-letter">@letters[i]</span>
                             <span>@q.Options[i]</span>
                         </button>
@@ -90,15 +121,33 @@
                 <p class="text-center fw-bold mt-3 mb-0 @(canAnswer ? "d-none" : "")" id="time-up">⏰ Süre doldu! Sonraki soruyu bekle.</p>
             }
         </div>
+
+        @* Hafta 11: İlk 5. Soru kapanınca (herkes cevaplayınca ya da süre bitince) güncellenir. *@
+        <div class="qa-card mt-3">
+            <h2 class="h6 fw-bold mb-2">🏆 İlk @SessionRules.LeaderboardTopCount</h2>
+            <partial name="_Leaderboard" model="Model.TopPlayers" view-data='new ViewDataDictionary(ViewData) { { "MyNickname", Model.MyNickname }, { "Max", SessionRules.LeaderboardTopCount } }' />
+        </div>
     }
     else
     {
         <div class="qa-card text-center py-5">
-            <div class="fs-1 mb-2">🏁</div>
+            <div class="fs-1 mb-2">@(Model.MyRank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "🏁" })</div>
             <h2 class="h4 fw-bold">Oturum sona erdi</h2>
-            <p class="fs-5 mb-1">Toplam puanın: <strong>@Model.MyTotalScore</strong></p>
-            <p class="text-muted mb-0">Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟</p>
+            @if (Model.MyRank > 0)
+            {
+                <p class="fs-5 mb-1"><strong>@Model.MyRank.</strong> oldun · Toplam puanın: <strong>@Model.MyTotalScore</strong></p>
+            }
+            <p class="text-muted mb-0">
+                @(Model.MyRank >= 1 && Model.MyRank <= 3 ? "Muhteşemsin, kürsüdesin! 🎉" : "Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟")
+            </p>
         </div>
+        @if (Model.TopPlayers.Count > 0)
+        {
+            <div class="qa-card mt-3">
+                <h2 class="h6 fw-bold mb-2">🏆 İlk @SessionRules.LeaderboardTopCount</h2>
+                <partial name="_Leaderboard" model="Model.TopPlayers" view-data='new ViewDataDictionary(ViewData) { { "MyNickname", Model.MyNickname }, { "Max", SessionRules.LeaderboardTopCount } }' />
+            </div>
+        }
     }
 </div>
 
@@ -118,6 +167,10 @@
                     ParticipantsChanged: function (names) {
                         const count = document.getElementById("participant-count");
                         if (count) count.textContent = names.length;
+                    },
+                    // Hafta 11: Herkes cevaplayınca soru kapanır, güncel lider tablosu gelir
+                    LeaderboardChanged: function () {
+                        refreshLeaderboard(leaderboardUrl, '@Model.MyNickname');
                     }
                 },
                 onPollUpdate: function (data) {
@@ -126,11 +179,17 @@
                 }
             });
 
-            // Süre bitince şıkları kilitle (asıl kontrol yine sunucuda)
+            const leaderboardUrl = '@Url.Action("Leaderboard", new { id = Model.SessionId })';
+
+            // Süre bitince şıkları ve kartları kilitle (asıl kontrol yine sunucuda),
+            // biraz sonra lider tablosunu yenile (soru kapandı, puanlar açıldı)
             startCountdown("countdown", @(Model.CurrentQuestion?.RemainingSeconds ?? 0), function () {
-                document.querySelectorAll("#answer-form button").forEach(function (b) { b.disabled = true; });
+                document.querySelectorAll("#answer-form button, #power-cards button").forEach(function (b) { b.disabled = true; });
                 const timeUp = document.getElementById("time-up");
                 if (timeUp) timeUp.classList.remove("d-none");
+                if (document.getElementById("answer-form")) {
+                    setTimeout(function () { refreshLeaderboard(leaderboardUrl, '@Model.MyNickname'); }, 1500);
+                }
             });
 
             // Çift tıklamada iki kez gönderilmesin

@@ -186,3 +186,25 @@ main { flex: 1; }
 
 /* ===== Hafta 10: AI ile soru üretimi önizlemesi ===== */
 .ai-question { border: 1px solid #e2e8f0; border-radius: 12px; padding: .75rem 1rem; }
+
+/* ===== Hafta 11: Lider tablosu, kürsü, güç kartları ===== */
+.leaderboard { list-style: none; padding: 0; margin: 0; }
+.leaderboard li { display: flex; align-items: center; gap: .75rem; padding: .45rem .75rem; border-radius: 10px; }
+.leaderboard li:nth-child(odd) { background: #f8fafc; }
+.leaderboard li.me { background: #ede9fe; font-weight: 700; }
+.lb-rank { width: 2rem; text-align: center; font-weight: 800; }
+.lb-name { flex-grow: 1; }
+.lb-score { font-weight: 800; font-variant-numeric: tabular-nums; }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: .5rem; }
+.podium-step { background: #f1f5f9; border-radius: 12px 12px 0 0; padding: .5rem .75rem; min-width: 90px; }
+.podium-1 { order: 2; min-height: 130px; background: #fef3c7; }
+.podium-2 { order: 1; min-height: 105px; }
+.podium-3 { order: 3; min-height: 85px; background: #ffedd5; }
+.podium-medal { font-size: 1.8rem; }
+.power-cards { display: flex; flex-wrap: wrap; gap: .5rem; }
+.power-card { border: 2px dashed #7c3aed; background: #f5f3ff; color: #4c1d95; border-radius: 12px; padding: .35rem .75rem; text-align: left; display: flex; flex-direction: column; }
+.power-card:hover:not(:disabled) { background: #ede9fe; }
+.power-card:disabled { opacity: .45; border-style: solid; }
+.power-card-name { font-weight: 800; }
+.power-card-desc { font-size: .75rem; }
+.option-button.eliminated { opacity: .2; text-decoration: line-through; }

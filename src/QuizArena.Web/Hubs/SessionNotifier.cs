@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using QuizArena.Business.Dtos;
 
 namespace QuizArena.Web.Hubs;
 
@@ -9,6 +10,7 @@ namespace QuizArena.Web.Hubs;
 //   StateChanged        -> oturum başladı / soru değişti / bitti (sayfa yenilenir)
 //   ParticipantsChanged -> katılımcı listesi (öğretmen ekranı)
 //   AnswerCountChanged  -> kaç kişi cevapladı
+//   LeaderboardChanged  -> (Hafta 11) soru kapanınca güncel lider tablosu
 public class SessionNotifier
 {
     private readonly IHubContext<QuizHub> _hub;
@@ -38,6 +40,13 @@ public class SessionNotifier
     public Task AnswerCountChangedAsync(int sessionId, int answered, int total)
     {
         return SendAsync(sessionId, "AnswerCountChanged", new { answered, total });
+    }
+
+    // Hafta 11: Sadece sıra, takma ad ve puan gönderiliyor (kimin hangi şıkkı seçtiği gitmiyor)
+    public Task LeaderboardChangedAsync(int sessionId, List<LeaderboardEntryDto> board)
+    {
+        var rows = board.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score }).ToList();
+        return SendAsync(sessionId, "LeaderboardChanged", rows);
     }
 
     // Bildirim gönderilemezse (ör. bağlantı sorunu) asıl işlem bozulmasın diye hatayı yakalıyorum.

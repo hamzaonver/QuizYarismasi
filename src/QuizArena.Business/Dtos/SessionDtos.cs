@@ -55,6 +55,9 @@ public class SessionHostDto
     public bool IsQuestionClosed { get; set; }
     public int? CorrectOptionIndex { get; set; }          // soru kapanmadan null
     public List<int> OptionCounts { get; set; } = new();  // her şıkkı kaç kişi seçti (kapanınca)
+    // Hafta 11: Soru kapanana kadar kalan süre (ek süre kartı kullanan varsa onu da bekler)
+    public int CloseInSeconds { get; set; }
+    public List<LeaderboardEntryDto> Leaderboard { get; set; } = new();
     public DateTime CreatedAt { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
@@ -77,6 +80,35 @@ public class StudentSessionDto
     // Bir önceki sorunun sonucu (soru kapandıktan sonra göstermek güvenli)
     public AnswerFeedbackDto? PreviousResult { get; set; }
     public int MyTotalScore { get; set; }
+
+    // Hafta 11: Lider tablosu ve güç kartları
+    public int MyRank { get; set; }
+    public List<LeaderboardEntryDto> TopPlayers { get; set; } = new(); // ilk 5
+    public List<PowerCardStateDto> PowerCards { get; set; } = new();
+    public bool CanUsePowerCard { get; set; }                 // bu soruda kart kullanılabilir mi
+    public string? ActiveCardText { get; set; }               // ör. "2x aktif"
+    public List<int> HiddenOptionIndexes { get; set; } = new(); // 50:50 ile elenen şıklar
+}
+
+// Hafta 11: Lider tablosundaki bir satır
+public class LeaderboardEntryDto
+{
+    public int Rank { get; set; }
+    public int ParticipantId { get; set; }
+    public string Nickname { get; set; } = string.Empty;
+    public int Score { get; set; }
+    public int CorrectCount { get; set; }
+    public long CorrectTimeMs { get; set; } // eşitlikte hızlı olan önde
+    public DateTime JoinedAt { get; set; }
+}
+
+// Hafta 11: Öğrencinin ekranındaki bir güç kartı
+public class PowerCardStateDto
+{
+    public PowerCardType Type { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public bool Used { get; set; }
 }
 
 // Hafta 9: Öğrenciye gösterilen "önceki soru" sonucu
@@ -87,6 +119,9 @@ public class AnswerFeedbackDto
     public bool IsCorrect { get; set; }
     public int Points { get; set; }
     public string CorrectOptionText { get; set; } = string.Empty;
+    // Hafta 11: puanın parçaları (taban + hız bonusu, 2x)
+    public int SpeedBonus { get; set; }
+    public bool Doubled { get; set; }
 }
 
 // Hafta 9: Cevap kaydedilince öğretmen ekranına "kaç kişi cevapladı" bilgisini yollamak için
@@ -94,6 +129,9 @@ public class AnswerSubmitResultDto
 {
     public int AnsweredCount { get; set; }
     public int ParticipantCount { get; set; }
+    // Hafta 11: Bu cevapla herkes cevapladıysa soru kapanır; lider tablosu herkese gönderilir
+    public bool QuestionClosed { get; set; }
+    public List<LeaderboardEntryDto> Leaderboard { get; set; } = new();
 }
 
 // ===== Formdan gelen =====

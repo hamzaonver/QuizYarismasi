@@ -11,6 +11,20 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.11.0] — 26.11.2026 · Hafta 11 · Puan ve lider tablosu
+
+### Eklendi
+- **Süre bonuslu puan** (`ScoreCalculator`): doğru cevap puanın yarısını garanti eder, diğer yarısı hız bonusu. Yanlış/boş = 0, eksi puan yok.
+- **Lider tablosu** (`LeaderboardBuilder`): puan → hız → eşitse aynı sıra. Öğretmen ekranında ilk 10, öğrenci ekranında ilk 5 ve kendi sırası; açık sorunun puanları soru kapanana kadar gizli.
+- Lider tablosu SignalR ile **canlı** güncelleniyor (`LeaderboardChanged`), öğrenci için JSON adresi: `/Student/Leaderboard/{id}`.
+- **Güç kartları** (her biri oturumda 1 kez): 2x Puan, 50:50, +10 sn. Yeni tablo `PowerCardUses` (migration `Hafta11_GucKartlari`), UNIQUE ve CHECK kuralları.
+- Öğrenciye puan dökümü (doğru cevap + hız bonusu, 2x), oturum sonunda sıra; öğretmen ekranında **kürsü**.
+- Ana sayfadaki "Nasıl denenir?" rehberi güncellendi.
+- Entegrasyon testine Hafta 11 bölümü (toplam 80 kontrol). Beklenmeyen hatada satır bilgisi yazılıyor.
+
+### Düzeltildi
+- Entegrasyon testi PowerShell 7'de çalıştırılınca hız sınırı denemesinden sonraki yönlendirmeler takip edilmiyordu (`-MaximumRedirection` oturuma kaydediliyordu).
+
 ## [0.10.0] — 26.11.2026 · Hafta 10 · Yapay zekâ ile otomatik soru üretimi
 
 ### Eklendi

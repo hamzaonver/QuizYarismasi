@@ -7,6 +7,7 @@
 # Akış:  Hafta 4 veritabanı -> Hafta 5 kayıt/giriş/rol -> Hafta 6 quiz oluşturma
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
+#        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
 
@@ -260,7 +261,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.10\.0") "Sayfanın altında sürüm numarası görünüyor (v0.10.0)"
+        Kontrol ($ana.Content -match "v0\.11\.0") "Sayfanın altında sürüm numarası görünüyor (v0.11.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -330,10 +331,10 @@ try {
         foreach ($i in 1..12) {
             try {
                 $r = Invoke-WebRequest "$url/Student/Answer/$s9" -Method Post -Body @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $oyunB.Content) } `
-                        -WebSession $ogrenciB -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop
+                        -WebSession $ogrenciB -UseBasicParsing -ErrorAction Stop
                 $kodlar += [int]$r.StatusCode
             } catch {
-                if ($_.Exception.Response) { $kodlar += [int]$_.Exception.Response.StatusCode } else { $kodlar += 302 }
+                if ($_.Exception.Response) { $kodlar += [int]$_.Exception.Response.StatusCode } else { $kodlar += 0 }
             }
         }
         Kontrol ($kodlar -contains 429) "Hız sınırı (rate limit) çalışıyor: çok hızlı istek gönderen 429 alıyor"
@@ -370,10 +371,97 @@ try {
 
         $baskaAi = Sayfa "/Ai/Generate?quizId=$quiz10" $ogretmen
         Kontrol ($baskaAi.Content -notmatch "Soruları üret") "Başka öğretmen bu quiz için soru üretemiyor (sahiplik kontrolü)"
+
+        # -------------------------------------------------------
+        Baslik "10) Hafta 11 - Süre bonuslu puan, lider tablosu ve güç kartları"
+        # Hafta 9 bölümündeki oturum bitti; yeni oturum: 3 soru (4 şıklı, 4 şıklı, 2 şıklı)
+        $f = Sayfa "/Quiz/Create" $ogretmenT
+        $q11 = Gonder "/Quiz/Create" @{ Title = "Hafta 11 Puan Quizi"; Description = "Otomatik test"; DefaultTimeLimitSeconds = 20
+                                        __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        $quiz11 = (Adres $q11).Split("/")[-1]
+        foreach ($sikSayisi in 4, 4, 2) {
+            $sf = Sayfa "/Quiz/AddQuestion?quizId=$quiz11" $ogretmenT
+            $form = @{ Text = "Puan sorusu ($sikSayisi şık) $(Get-Random)"; TimeLimitSeconds = 20; Points = 1000; CorrectIndex = 1
+                       __RequestVerificationToken = (Anahtar $sf.Content) }
+            foreach ($i in 0..($sikSayisi - 1)) { $form["Options[$i]"] = "Sik $i" }
+            $null = Gonder "/Quiz/AddQuestion?quizId=$quiz11" $form $ogretmenT
+        }
+        $d = Sayfa "/Quiz/Details/$quiz11" $ogretmenT
+        $y = Gonder "/Quiz/Publish/$quiz11`?publish=true" @{ __RequestVerificationToken = (Anahtar $d.Content) } $ogretmenT
+        $h11 = Gonder "/Session/Create?quizId=$quiz11" @{ __RequestVerificationToken = (Anahtar $y.Content) } $ogretmenT
+        $s11 = (Adres $h11).Split("/")[-1]
+        $kod11 = ""
+        if ($h11.Content -match 'id="join-code">([A-Z0-9]{6})<') { $kod11 = $matches[1] }
+        foreach ($o in @(@{ S = $ogrenciA; Ad = "Ali" }, @{ S = $ogrenciB; Ad = "Ayse" })) {
+            $pn = Sayfa "/Student" $o.S
+            $null = Gonder "/Student/Join" @{ "Join.JoinCode" = $kod11; "Join.Nickname" = $o.Ad; __RequestVerificationToken = (Anahtar $pn.Content) } $o.S
+        }
+        $h = Sayfa "/Session/Host/$s11" $ogretmenT
+        $basla11 = Gonder "/Session/Start/$s11" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        Kontrol ($basla11.Content -match "Lider tablosu") "Öğretmen ekranında lider tablosu var"
+
+        # Soru 1: Ali 2x kartı kullanıp hemen doğru cevaplar, Ayse 3 sn bekleyip doğru cevaplar
+        $oyunA = Sayfa "/Student/Play/$s11" $ogrenciA
+        Kontrol ($oyunA.Content -match 'id="power-cards"' -and $oyunA.Content -match "2x Puan" -and $oyunA.Content -match "50:50") "Öğrenci 3 güç kartını görüyor"
+        $kart = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 1; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($kart.Content -match "2x Puan aktif") "2x Puan kartı kullanıldı"
+        $ikinciKart = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 3; __RequestVerificationToken = (Anahtar $kart.Content) } $ogrenciA
+        Kontrol ($ikinciKart.Content -match "Bu soruda zaten bir kart") "Aynı soruda ikinci kart kullanılamıyor"
+        $uydurma = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 7; __RequestVerificationToken = (Anahtar $kart.Content) } $ogrenciA
+        Kontrol ($uydurma.Content -match "Böyle bir güç kartı yok") "Olmayan kart türü reddedildi"
+        $cevapA = Gonder "/Student/Answer/$s11" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $kart.Content) } $ogrenciA
+        Kontrol ($cevapA.Content -match 'id="my-score">0<') "Soru açıkken öğrencinin puanı gizli (doğru cevap anlaşılmasın)"
+        $sonraKart = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 2; __RequestVerificationToken = (Anahtar $cevapA.Content) } $ogrenciA
+        Kontrol ($sonraKart.Content -match "Cevap verdikten sonra") "Cevap verdikten sonra kart kullanılamıyor"
+        Start-Sleep -Seconds 3
+        $oyunB = Sayfa "/Student/Play/$s11" $ogrenciB
+        $null = Gonder "/Student/Answer/$s11" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+
+        $h = Sayfa "/Session/Host/$s11" $ogretmenT
+        $puanlar = @{}
+        foreach ($m in [regex]::Matches($h.Content, 'lb-name">([^<]+)</span>\s*<span class="lb-score">(\d+)')) { $puanlar[$m.Groups[1].Value] = [int]$m.Groups[2].Value }
+        Yaz "       Puanlar: Ali = $($puanlar['Ali']), Ayse = $($puanlar['Ayse'])"
+        Kontrol ($puanlar['Ali'] -ge 1900 -and $puanlar['Ali'] -le 2000) "Süre bonusu + 2x: hemen cevaplayan Ali yaklaşık 2000 puan aldı"
+        Kontrol ($puanlar['Ayse'] -ge 800 -and $puanlar['Ayse'] -le 950) "Süre bonusu: 3 sn bekleyen Ayse daha az puan aldı (yaklaşık 875)"
+        Kontrol ($h.Content -match 'lb-name">Ali</span>' -and $h.Content.IndexOf('lb-name">Ali') -lt $h.Content.IndexOf('lb-name">Ayse')) "Lider tablosunda Ali birinci"
+        $lb = (Sayfa "/Student/Leaderboard/$s11" $ogrenciB).Content | ConvertFrom-Json
+        Kontrol ($lb.myRank -eq 2 -and $lb.top[0].nickname -eq "Ali") "Öğrencinin lider tablosu (JSON): Ayse 2. sırada"
+
+        # Soru 2: Ayse 50:50 kullanır
+        $null = Gonder "/Session/Next/$s11" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s11" $ogrenciA
+        Kontrol ($oyunA.Content -match "hız bonusu" -and $oyunA.Content -match "2x kartıyla") "Öğrenci puanının dökümünü görüyor (doğru cevap + hız bonusu, 2x)"
+        $oyunB = Sayfa "/Student/Play/$s11" $ogrenciB
+        $elli = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 2; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+        $elenen = @([regex]::Matches($elli.Content, 'value="(\d)"\s+class="[^"]*eliminated') | ForEach-Object { $_.Groups[1].Value })
+        Kontrol ($elenen.Count -eq 2 -and $elenen -notcontains "1") "50:50: iki yanlış şık elendi, doğru şık duruyor"
+        $elenmis = Gonder "/Student/Answer/$s11" @{ optionIndex = $elenen[0]; __RequestVerificationToken = (Anahtar $elli.Content) } $ogrenciB
+        Kontrol ($elenmis.Content -match "50:50 kartıyla elendi") "Elenen şık seçilemiyor"
+        $ekSure = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 3; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        $kalan = 0
+        if ($ekSure.Content -match 'id="countdown">(\d+)<') { $kalan = [int]$matches[1] }
+        Kontrol ($kalan -gt 20) "+10 sn kartı: öğrencinin kalan süresi 20'den fazla ($kalan sn)"
+
+        # Soru 3 (2 şıklı): 50:50 olmaz; aynı kart ikinci kez olmaz
+        $h = Sayfa "/Session/Host/$s11" $ogretmenT
+        $null = Gonder "/Session/Next/$s11" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s11" $ogrenciA
+        $iki = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 2; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($iki.Content -match "en az 3 şıklı") "2 şıklı soruda 50:50 kullanılamıyor"
+        $tekrar2x = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 1; __RequestVerificationToken = (Anahtar $iki.Content) } $ogrenciA
+        Kontrol ($tekrar2x.Content -match "zaten kullandın") "Aynı kart bir oturumda ikinci kez kullanılamıyor"
+
+        $h = Sayfa "/Session/Host/$s11" $ogretmenT
+        $null = Gonder "/Session/Finish/$s11" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $son = Sayfa "/Session/Host/$s11" $ogretmenT
+        Kontrol ($son.Content -match "podium" -and $son.Content -match "Herkese tebrikler") "Oturum bitince kürsü (ilk 3) gösteriliyor"
+        $sonA = Sayfa "/Student/Play/$s11" $ogrenciA
+        Kontrol ($sonA.Content -match "1\.</strong> oldun") "Öğrenci oturum sonunda kaçıncı olduğunu görüyor"
     }
 }
 catch {
     Yaz "[HATA] Beklenmeyen hata: $($_.Exception.Message)"
+    Yaz "       Yer: $(($_.ScriptStackTrace -split "`n" | Select-Object -First 2) -join ' <- ')"
     $script:hata++
 }
 finally {

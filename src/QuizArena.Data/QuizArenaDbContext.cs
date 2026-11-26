@@ -17,6 +17,7 @@ public class QuizArenaDbContext : DbContext
     public DbSet<QuizSession> QuizSessions { get; set; } = null!;
     public DbSet<Participant> Participants { get; set; } = null!;
     public DbSet<ParticipantAnswer> ParticipantAnswers { get; set; } = null!;
+    public DbSet<PowerCardUse> PowerCardUses { get; set; } = null!; // Hafta 11
 
     // Tabloların ilişkileri, kısıtları ve indeksleri burada ayarlanıyor (Fluent API)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -151,6 +152,29 @@ public class QuizArenaDbContext : DbContext
 
             // Bir katılımcı bir soruyu sadece bir kere cevaplayabilir
             e.HasIndex(a => new { a.ParticipantId, a.QuestionId }).IsUnique();
+        });
+
+        // ---------- PowerCardUses (Hafta 11: güç kartları) ----------
+        modelBuilder.Entity<PowerCardUse>(e =>
+        {
+            e.ToTable("PowerCardUses", t => t.HasCheckConstraint("CK_PowerCardUses_CardType", "\"CardType\" IN (1, 2, 3)"));
+
+            e.HasOne(c => c.Participant)
+             .WithMany(p => p.PowerCards)
+             .HasForeignKey(c => c.ParticipantId)
+             .OnDelete(DeleteBehavior.Cascade); // katılımcı silinirse kartları da silinsin
+
+            e.HasOne(c => c.Question)
+             .WithMany()
+             .HasForeignKey(c => c.QuestionId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // İş kuralı veritabanında da garanti: her kart oturumda 1 kez kullanılır
+            // (katılımcı zaten tek bir oturuma ait olduğu için ParticipantId + CardType yeterli)
+            e.HasIndex(c => new { c.ParticipantId, c.CardType }).IsUnique();
+
+            // Bir soruda en fazla 1 kart
+            e.HasIndex(c => new { c.ParticipantId, c.QuestionId }).IsUnique();
         });
     }
 }

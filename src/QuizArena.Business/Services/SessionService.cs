@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using QuizArena.Business.Common;
 using QuizArena.Business.Dtos;
+using QuizArena.Business.Scoring;
 using QuizArena.Business.Validation;
 using QuizArena.Data.Repositories;
 using QuizArena.Entities;
@@ -11,6 +12,7 @@ namespace QuizArena.Business.Services;
 // Canlı Oturum ve Katılım modülü (Hafta 7)
 // Oturumun durumu: Waiting (bekleme salonu) -> Active (sorular soruluyor) -> Finished (bitti)
 // Hafta 9: Öğrencinin cevap vermesi, soru süresi ve "soru kapandı mı" kontrolleri eklendi.
+// Hafta 11: Süre bonuslu puan (ScoreCalculator), lider tablosu (LeaderboardBuilder) ve güç kartları.
 public class SessionService
 {
     private readonly ISessionRepository _sessionRepository;
@@ -116,10 +118,18 @@ public class SessionService
         // hangi şıkkı kaç kişinin seçtiğini göster. Kapanmadan göstermiyorum çünkü bu ekran
         // sınıfa yansıtılıyor, öğrenciler cevabı görmesin.
         var question = GetCurrentQuestionEntity(session);
+        int? hiddenQuestionId = null;
         if (question != null)
         {
             dto.IsQuestionClosed = IsQuestionClosed(session, question);
-            if (dto.IsQuestionClosed)
+            if (!dto.IsQuestionClosed)
+            {
+                // Hafta 11: Soru açıkken bu sorunun puanları lider tablosunda gizli
+                hiddenQuestionId = question.Id;
+                double left = GetCloseLimitSeconds(session, question) - GetElapsedSeconds(session);
+                dto.CloseInSeconds = Math.Max(0, (int)Math.Ceiling(left));
+            }
+            else
             {
                 var options = question.Options.OrderBy(o => o.OrderNo).ToList();
                 var answers = GetAnswersForQuestion(session, question.Id);
@@ -131,6 +141,9 @@ public class SessionService
                 }
             }
         }
+
+        // Hafta 11: Lider tablosu (öğretmen ekranında canlı gösteriliyor)
+        dto.Leaderboard = LeaderboardBuilder.Build(session, hiddenQuestionId);
 
         return Result<SessionHostDto>.Ok(dto);
     }
@@ -331,20 +344,55 @@ public class SessionService
         // Hafta 9: Mevcut soruya cevap verdiyse hangi şıkkı seçtiğini göster (tekrar cevap veremez)
         var questions = session.Quiz.Questions.OrderBy(q => q.OrderNo).ToList();
         var current = GetCurrentQuestionEntity(session);
+        int? hiddenQuestionId = null;
         if (current != null)
         {
+            var options = current.Options.OrderBy(o => o.OrderNo).ToList();
             var myAnswer = me.Answers.FirstOrDefault(a => a.QuestionId == current.Id);
             if (myAnswer != null)
             {
-                var options = current.Options.OrderBy(o => o.OrderNo).ToList();
                 int index = options.FindIndex(o => o.Id == myAnswer.SelectedOptionId);
                 dto.MyAnswerIndex = index >= 0 ? index : null;
-
-                // Bu sorudan aldığı puanı soru kapanana kadar göstermiyorum; yoksa puanı artınca
-                // "doğru yaptım" diye anlar ve arkadaşlarına söyleyebilir.
-                dto.MyTotalScore = me.TotalScore - myAnswer.PointsAwarded;
             }
+
+            // Hafta 11: Bu soruda kullandığı kart
+            var cardHere = me.PowerCards.FirstOrDefault(c => c.QuestionId == current.Id);
+            if (cardHere != null)
+            {
+                dto.ActiveCardText = PowerCardRules.ActiveText(cardHere.CardType);
+                if (cardHere.CardType == PowerCardType.FiftyFifty)
+                    dto.HiddenOptionIndexes = PowerCardRules.GetFiftyFiftyHiddenIndexes(options, me.Id, current.Id);
+                if (cardHere.CardType == PowerCardType.ExtraTime && dto.CurrentQuestion != null)
+                    dto.CurrentQuestion.RemainingSeconds = GetRemainingForParticipant(session, current, me);
+            }
+
+            // Kart kullanılabilir mi? Cevap vermemiş, süresi bitmemiş ve bu soruda kart kullanmamış olmalı
+            dto.CanUsePowerCard = myAnswer == null && cardHere == null && GetRemainingForParticipant(session, current, me) > 0;
+
+            // Soru açıkken bu sorunun puanı tabloda ve öğrencinin puanında gizli
+            if (!IsQuestionClosed(session, current))
+                hiddenQuestionId = current.Id;
         }
+
+        // Hafta 11: Güç kartlarının durumu
+        foreach (var type in PowerCardRules.AllCards)
+        {
+            dto.PowerCards.Add(new PowerCardStateDto
+            {
+                Type = type,
+                Name = PowerCardRules.Name(type),
+                Description = PowerCardRules.Description(type),
+                Used = me.PowerCards.Any(c => c.CardType == type)
+            });
+        }
+
+        // Hafta 11: Lider tablosu ve sıram. Puanı da tablodan alıyorum ki açık sorunun puanı
+        // görünmesin ("doğru yaptım" diye anlaşılmasın).
+        var board = LeaderboardBuilder.Build(session, hiddenQuestionId);
+        var myRow = board.First(r => r.ParticipantId == me.Id);
+        dto.MyRank = myRow.Rank;
+        dto.MyTotalScore = myRow.Score;
+        dto.TopPlayers = board.Take(SessionRules.LeaderboardTopCount).ToList();
 
         // Bir önceki sorunun sonucu. Oturum bittiyse son sorunun sonucu.
         int previousIndex = session.Status == SessionStatus.Finished
@@ -355,14 +403,22 @@ public class SessionService
             var previous = questions[previousIndex];
             var answer = me.Answers.FirstOrDefault(a => a.QuestionId == previous.Id);
             var correct = previous.Options.FirstOrDefault(o => o.IsCorrect);
+            bool doubled = me.PowerCards.Any(c => c.QuestionId == previous.Id && c.CardType == PowerCardType.DoublePoints);
             dto.PreviousResult = new AnswerFeedbackDto
             {
                 QuestionNo = previousIndex + 1,
                 Answered = answer != null,
                 IsCorrect = answer != null && answer.IsCorrect,
                 Points = answer?.PointsAwarded ?? 0,
-                CorrectOptionText = correct?.Text ?? ""
+                CorrectOptionText = correct?.Text ?? "",
+                Doubled = doubled
             };
+            if (answer != null && answer.IsCorrect)
+            {
+                // Puanın ne kadarı hız bonusundan geldi? Aynı formülle tekrar hesaplıyorum.
+                var score = ScoreCalculator.Calculate(true, previous.Points, previous.TimeLimitSeconds, answer.ResponseTimeMs, doubled);
+                dto.PreviousResult.SpeedBonus = score.SpeedBonus;
+            }
         }
 
         return Result<StudentSessionDto>.Ok(dto);
@@ -395,15 +451,23 @@ public class SessionService
             return Result<AnswerSubmitResultDto>.Fail("Geçersiz şık seçildi.");
 
         // Kural 4: süre bittiyse cevap kabul edilmez (küçük bir ağ gecikmesi payı var)
+        // Hafta 11: +Süre kartı kullandıysa süresi 10 saniye daha uzun
         double elapsedSeconds = GetElapsedSeconds(session);
-        if (elapsedSeconds > question.TimeLimitSeconds + SessionRules.AnswerGraceSeconds)
+        int myLimit = question.TimeLimitSeconds + (HasCard(me, question.Id, PowerCardType.ExtraTime) ? SessionRules.ExtraTimeSeconds : 0);
+        if (elapsedSeconds > myLimit + SessionRules.AnswerGraceSeconds)
             return Result<AnswerSubmitResultDto>.Fail("Süre doldu, cevabın kaydedilmedi.");
 
-        var selected = options[optionIndex];
-        int responseTimeMs = (int)(Math.Min(elapsedSeconds, question.TimeLimitSeconds) * 1000);
+        // Hafta 11: 50:50 ile elenen şık seçilemez
+        if (HasCard(me, question.Id, PowerCardType.FiftyFifty) &&
+            PowerCardRules.GetFiftyFiftyHiddenIndexes(options, me.Id, question.Id).Contains(optionIndex))
+            return Result<AnswerSubmitResultDto>.Fail("Bu şık 50:50 kartıyla elendi, başka bir şık seç.");
 
-        // Hafta 9'da basit puan: doğruysa sorunun puanı, yanlışsa 0.
-        int points = selected.IsCorrect ? question.Points : 0;
+        var selected = options[optionIndex];
+        int responseTimeMs = (int)(Math.Min(elapsedSeconds, myLimit) * 1000);
+
+        // Hafta 11: Süre bonuslu puan (Hafta 9'da doğruysa sorunun puanının tamamı veriliyordu)
+        bool doublePoints = HasCard(me, question.Id, PowerCardType.DoublePoints);
+        int points = ScoreCalculator.Calculate(selected.IsCorrect, question.Points, question.TimeLimitSeconds, responseTimeMs, doublePoints).Total;
 
         me.Answers.Add(new ParticipantAnswer
         {
@@ -426,11 +490,75 @@ public class SessionService
             return Result<AnswerSubmitResultDto>.Fail("Bu soruyu zaten cevapladın.");
         }
 
-        return Result<AnswerSubmitResultDto>.Ok(new AnswerSubmitResultDto
+        var result = new AnswerSubmitResultDto
         {
             AnsweredCount = CountAnswersForCurrentQuestion(session),
-            ParticipantCount = session.Participants.Count
+            ParticipantCount = session.Participants.Count,
+            QuestionClosed = IsQuestionClosed(session, question)
+        };
+        // Herkes cevapladıysa soru kapandı: güncel lider tablosu herkese gönderilecek
+        if (result.QuestionClosed)
+            result.Leaderboard = LeaderboardBuilder.Build(session, null);
+        return Result<AnswerSubmitResultDto>.Ok(result);
+    }
+
+    // Hafta 11: Öğrenci mevcut soruda bir güç kartı kullanır
+    public async Task<Result> UsePowerCardAsync(int sessionId, int studentId, PowerCardType cardType)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        if (session == null)
+            return Result.Fail("Oturum bulunamadı.", ErrorType.NotFound);
+
+        var me = session.Participants.FirstOrDefault(p => p.UserId == studentId);
+        if (me == null)
+            return Result.Fail("Bu oturuma katılmadınız.", ErrorType.Forbidden);
+
+        // Kural 1: geçerli bir kart türü olmalı (formdan 7 gibi uydurma bir sayı gelebilir)
+        if (!PowerCardRules.AllCards.Contains(cardType))
+            return Result.Fail("Böyle bir güç kartı yok.");
+
+        // Kural 2: açık bir soru olmalı
+        var question = GetCurrentQuestionEntity(session);
+        if (question == null)
+            return Result.Fail("Şu an kart kullanılacak bir soru yok.");
+
+        // Kural 3: cevap verdikten sonra kart kullanılamaz (sonradan 2x yapıp puanı katlamasın)
+        if (me.Answers.Any(a => a.QuestionId == question.Id))
+            return Result.Fail("Cevap verdikten sonra kart kullanılamaz.");
+
+        // Kural 4: süre bitmiş olmamalı
+        if (GetRemainingForParticipant(session, question, me) <= 0)
+            return Result.Fail("Süre doldu, kart kullanılamaz.");
+
+        // Kural 5: her kart oturumda 1 kez
+        if (me.PowerCards.Any(c => c.CardType == cardType))
+            return Result.Fail($"{PowerCardRules.Name(cardType)} kartını bu oturumda zaten kullandın.");
+
+        // Kural 6: bir soruda en fazla 1 kart
+        if (me.PowerCards.Any(c => c.QuestionId == question.Id))
+            return Result.Fail("Bu soruda zaten bir kart kullandın.");
+
+        // Kural 7: 2 şıklı soruda 50:50 olmaz (cevabı direkt verir)
+        if (cardType == PowerCardType.FiftyFifty && question.Options.Count < SessionRules.MinOptionsForFiftyFifty)
+            return Result.Fail("50:50 kartı en az 3 şıklı sorularda kullanılabilir.");
+
+        me.PowerCards.Add(new PowerCardUse
+        {
+            QuestionId = question.Id,
+            CardType = cardType,
+            UsedAt = DateTime.UtcNow
         });
+
+        try
+        {
+            await _sessionRepository.SaveAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Çok hızlı iki kez basıldıysa veritabanındaki UNIQUE indeksler ikinciyi durdurur
+            return Result.Fail("Bu kart zaten kullanıldı.");
+        }
+        return Result.Ok();
     }
 
     // ==================== GERÇEK ZAMANLI (Hafta 9) ====================
@@ -524,10 +652,34 @@ public class SessionService
         return GetAnswersForQuestion(session, question.Id).Count;
     }
 
+    // Hafta 11: Katılımcının bu soruda bu kartı kullanmış mı?
+    private bool HasCard(Participant participant, int questionId, PowerCardType type)
+    {
+        return participant.PowerCards.Any(c => c.QuestionId == questionId && c.CardType == type);
+    }
+
+    // Hafta 11: Öğrencinin kendi kalan süresi (+Süre kartı kullandıysa 10 sn fazla)
+    private int GetRemainingForParticipant(QuizSession session, Question question, Participant participant)
+    {
+        int limit = question.TimeLimitSeconds;
+        if (HasCard(participant, question.Id, PowerCardType.ExtraTime))
+            limit += SessionRules.ExtraTimeSeconds;
+        int remaining = (int)Math.Ceiling(limit - GetElapsedSeconds(session));
+        return Math.Max(0, Math.Min(remaining, limit));
+    }
+
+    // Hafta 11: Soru en geç ne zaman kapanır? Biri +Süre kartı kullandıysa onu da bekliyoruz,
+    // yoksa öğretmen ekranında doğru cevap erken görünür ve o öğrenci tahtadan bakar.
+    private int GetCloseLimitSeconds(QuizSession session, Question question)
+    {
+        bool someoneHasExtraTime = session.Participants.Any(p => HasCard(p, question.Id, PowerCardType.ExtraTime));
+        return question.TimeLimitSeconds + (someoneHasExtraTime ? SessionRules.ExtraTimeSeconds : 0);
+    }
+
     // Soru kapandı mı? Süre bittiyse ya da herkes cevap verdiyse kapanır.
     private bool IsQuestionClosed(QuizSession session, Question question)
     {
-        bool timeIsUp = GetElapsedSeconds(session) >= question.TimeLimitSeconds;
+        bool timeIsUp = GetElapsedSeconds(session) >= GetCloseLimitSeconds(session, question);
         bool everyoneAnswered = session.Participants.Count > 0 &&
                                 CountAnswersForCurrentQuestion(session) >= session.Participants.Count;
         return timeIsUp || everyoneAnswered;

@@ -206,3 +206,48 @@ function updateParticipantList(names) {
     if (count) count.textContent = names.length;
     if (empty) empty.classList.toggle("d-none", names.length > 0);
 }
+
+// ===== Hafta 11: Lider tablosu =====
+
+// Sunucudan güncel lider tablosunu (JSON) alıp ekrana çizer
+async function refreshLeaderboard(url, myNickname) {
+    try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json(); // { myRank, myScore, top: [ {rank, nickname, score} ] }
+
+        renderLeaderboard(data.top, myNickname);
+        const rank = document.getElementById("my-rank");
+        if (rank) rank.textContent = data.myRank;
+        const score = document.getElementById("my-score");
+        if (score) score.textContent = data.myScore;
+    } catch (e) {
+        // Olmazsa sorun değil, sonraki soruda sayfa zaten yenilenecek
+    }
+}
+
+// Lider tablosu satırlarını yeniden oluşturur (id="leaderboard-list")
+function renderLeaderboard(rows, myNickname) {
+    const list = document.getElementById("leaderboard-list");
+    if (!list) return;
+
+    const medals = { 1: "🥇", 2: "🥈", 3: "🥉" };
+    list.innerHTML = "";
+    rows.forEach(function (row) {
+        const li = document.createElement("li");
+        if (row.nickname === myNickname) li.className = "me";
+
+        const rank = document.createElement("span");
+        rank.className = "lb-rank";
+        rank.textContent = medals[row.rank] || (row.rank + ".");
+        const name = document.createElement("span");
+        name.className = "lb-name";
+        name.textContent = row.nickname; // textContent: XSS önlemi
+        const score = document.createElement("span");
+        score.className = "lb-score";
+        score.textContent = row.score;
+
+        li.append(rank, name, score);
+        list.appendChild(li);
+    });
+}

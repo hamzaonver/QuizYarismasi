@@ -4,8 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Sürüm numarası (semantic versioning: MAJOR.MINOR.PATCH). Hafta 8: 0.8.0 ara sürüm, Hafta 9: 0.9.0, Hafta 10: 0.10.0 -->
-    <Version>0.10.0</Version>
+    <!-- Sürüm numarası (semantic versioning: MAJOR.MINOR.PATCH). Hafta 8: 0.8.0 ara sürüm, Hafta 9: 0.9.0, Hafta 10: 0.10.0, Hafta 11: 0.11.0 -->
+    <Version>0.11.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

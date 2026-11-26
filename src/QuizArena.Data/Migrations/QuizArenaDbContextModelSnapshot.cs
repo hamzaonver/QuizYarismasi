@@ -125,6 +125,43 @@ namespace QuizArena.Data.Migrations
                     b.ToTable("ParticipantAnswers", (string)null);
                 });
 
+            modelBuilder.Entity("QuizArena.Entities.PowerCardUse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CardType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("ParticipantId", "CardType")
+                        .IsUnique();
+
+                    b.HasIndex("ParticipantId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("PowerCardUses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PowerCardUses_CardType", "\"CardType\" IN (1, 2, 3)");
+                        });
+                });
+
             modelBuilder.Entity("QuizArena.Entities.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -352,6 +389,25 @@ namespace QuizArena.Data.Migrations
                     b.Navigation("SelectedOption");
                 });
 
+            modelBuilder.Entity("QuizArena.Entities.PowerCardUse", b =>
+                {
+                    b.HasOne("QuizArena.Entities.Participant", "Participant")
+                        .WithMany("PowerCards")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuizArena.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("QuizArena.Entities.Question", b =>
                 {
                     b.HasOne("QuizArena.Entities.Quiz", "Quiz")
@@ -396,6 +452,8 @@ namespace QuizArena.Data.Migrations
             modelBuilder.Entity("QuizArena.Entities.Participant", b =>
                 {
                     b.Navigation("Answers");
+
+                    b.Navigation("PowerCards");
                 });
 
             modelBuilder.Entity("QuizArena.Entities.Question", b =>

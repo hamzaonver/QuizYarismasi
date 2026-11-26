@@ -48,7 +48,7 @@
                 @* Hafta 9: kalan süre ve kaç kişinin cevapladığı (WebSocket ile anlık güncellenir) *@
                 <div class="d-flex justify-content-center gap-3 mb-3">
                     <div class="live-box">
-                        <div class="live-box-value" id="countdown">@(Model.IsQuestionClosed ? 0 : Model.CurrentQuestion?.RemainingSeconds ?? 0)</div>
+                        <div class="live-box-value" id="countdown">@Model.CloseInSeconds</div>
                         <div class="live-box-label">saniye</div>
                     </div>
                     <div class="live-box">
@@ -75,11 +75,27 @@
             else
             {
                 <p class="text-muted">Bu oturum sona erdi.</p>
+
+                @* Hafta 11: Kürsü (ilk 3) *@
+                @if (Model.Leaderboard.Count > 0)
+                {
+                    <div class="podium my-3">
+                        @foreach (var row in Model.Leaderboard.Take(3))
+                        {
+                            <div class="podium-step podium-@row.Rank">
+                                <div class="podium-medal">@(row.Rank switch { 1 => "🥇", 2 => "🥈", _ => "🥉" })</div>
+                                <div class="fw-bold">@row.Nickname</div>
+                                <div class="small">@row.Score puan</div>
+                            </div>
+                        }
+                    </div>
+                    <p class="fw-bold mb-2">Herkese tebrikler! 👏</p>
+                }
                 @if (Model.EndedAt != null)
                 {
                     <p class="small text-muted mb-0">Bitiş: @Model.EndedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p>
                 }
-                <p class="hint mt-3 mb-0">Sonuç analizi 12. haftada eklenecek.</p>
+                <p class="hint mt-3 mb-0">Ayrıntılı sonuç analizi 12. haftada eklenecek.</p>
             }
         </div>
     </div>
@@ -123,6 +139,21 @@
                         }
                     </div>
                 </div>
+            </div>
+        }
+
+        @* Hafta 11: Lider tablosu. Soru açıkken o sorunun puanları gizli, soru kapanınca güncellenir. *@
+        @if (Model.Status != SessionStatus.Waiting)
+        {
+            <div class="qa-card mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h5 fw-bold mb-0">🏆 Lider tablosu</h2>
+                    @if (Model.Status == SessionStatus.Active && !Model.IsQuestionClosed)
+                    {
+                        <span class="hint small">Bu sorunun puanları soru kapanınca eklenecek</span>
+                    }
+                </div>
+                <partial name="_Leaderboard" model="Model.Leaderboard" view-data='new ViewDataDictionary(ViewData) { { "Max", Model.Status == SessionStatus.Finished ? 50 : 10 } }' />
             </div>
         }
 
@@ -184,7 +215,7 @@
             @if (Model.Status == SessionStatus.Active)
             {
                 <text>
-                startCountdown("countdown", @(Model.IsQuestionClosed ? 0 : Model.CurrentQuestion?.RemainingSeconds ?? 0), function () {
+                startCountdown("countdown", @Model.CloseInSeconds, function () {
                     if (!questionClosed) setTimeout(function () { location.reload(); }, 800);
                 });
                 </text>

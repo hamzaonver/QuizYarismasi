@@ -1,4 +1,4 @@
-﻿# Hafta 8 - Uçtan uca entegrasyon testi (ara sürüm v0.8.0)
+﻿# Uçtan uca entegrasyon testi (Hafta 8'de yazıldı, her hafta yeni kontroller ekleniyor)
 #
 # Kullanıcı + veritabanı + çekirdek modüllerin birlikte çalıştığını otomatik dener.
 # GERÇEK veritabanına (quizarena.db) DOKUNMAZ: test için geçici, boş bir veritabanı açar,
@@ -6,6 +6,7 @@
 #
 # Akış:  Hafta 4 veritabanı -> Hafta 5 kayıt/giriş/rol -> Hafta 6 quiz oluşturma
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
+#        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
 
@@ -256,7 +257,84 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.8\.0") "Sayfanın altında sürüm numarası görünüyor (v0.8.0)"
+        Kontrol ($ana.Content -match "v0\.9\.0") "Sayfanın altında sürüm numarası görünüyor (v0.9.0)"
+
+        # -------------------------------------------------------
+        Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
+        # Yeni quiz: 1. soru 20 sn, 2. soru 5 sn (süre dolunca cevap kabul edilmiyor mu diye bakacağız)
+        $f = Sayfa "/Quiz/Create" $ogretmenT
+        $q9 = Gonder "/Quiz/Create" @{ Title = "Hafta 9 Canli Quiz"; Description = "Otomatik test"; DefaultTimeLimitSeconds = 20
+                                       __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        $quiz9 = (Adres $q9).Split("/")[-1]
+        foreach ($sure in 20, 5) {
+            $sf = Sayfa "/Quiz/AddQuestion?quizId=$quiz9" $ogretmenT
+            $null = Gonder "/Quiz/AddQuestion?quizId=$quiz9" @{ Text = "Canli soru $sure sn"; TimeLimitSeconds = $sure; Points = 1000
+                        "Options[0]" = "Bir"; "Options[1]" = "Iki"; "Options[2]" = "Uc"; "Options[3]" = "Dort"
+                        CorrectIndex = 1; __RequestVerificationToken = (Anahtar $sf.Content) } $ogretmenT
+        }
+        $d = Sayfa "/Quiz/Details/$quiz9" $ogretmenT
+        $y = Gonder "/Quiz/Publish/$quiz9`?publish=true" @{ __RequestVerificationToken = (Anahtar $d.Content) } $ogretmenT
+        $h9 = Gonder "/Session/Create?quizId=$quiz9" @{ __RequestVerificationToken = (Anahtar $y.Content) } $ogretmenT
+        $s9 = (Adres $h9).Split("/")[-1]
+        $kod9 = ""
+        if ($h9.Content -match 'id="join-code">([A-Z0-9]{6})<') { $kod9 = $matches[1] }
+        Kontrol ($h9.Content -match "signalr.min.js" -and $h9.Content -match 'id="live-status"') "Öğretmen ekranı WebSocket (SignalR) istemcisini yüklüyor"
+
+        # WebSocket el sıkışması (negotiate): girişsiz reddedilmeli, girişli kabul edilmeli
+        $anonim = try { Cevap (Invoke-WebRequest "$url/hubs/quiz/negotiate?negotiateVersion=1" -Method Post -UseBasicParsing) } catch { [pscustomobject]@{ Content = "" } }
+        Kontrol ($anonim.Content -notmatch "connectionToken") "Giriş yapmamış biri canlı bağlantı kuramıyor ([Authorize])"
+        $neg = Cevap (Invoke-WebRequest "$url/hubs/quiz/negotiate?negotiateVersion=1" -Method Post -WebSession $ogretmenT -UseBasicParsing)
+        Kontrol ($neg.Content -match "connectionToken" -and $neg.Content -match "WebSockets") "Giriş yapan öğretmen canlı bağlantı kurabiliyor (WebSockets destekleniyor)"
+
+        foreach ($o in @(@{ S = $ogrenciA; Ad = "Ali" }, @{ S = $ogrenciB; Ad = "Ayse" })) {
+            $pn = Sayfa "/Student" $o.S
+            $null = Gonder "/Student/Join" @{ "Join.JoinCode" = $kod9; "Join.Nickname" = $o.Ad; __RequestVerificationToken = (Anahtar $pn.Content) } $o.S
+        }
+        $h = Sayfa "/Session/Host/$s9" $ogretmenT
+        $basla9 = Gonder "/Session/Start/$s9" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        Kontrol ($basla9.Content -match 'id="countdown"' -and $basla9.Content -match "cevapladı") "Oturum başladı: geri sayım ve 'kaç kişi cevapladı' sayacı var"
+
+        $oyunA = Sayfa "/Student/Play/$s9" $ogrenciA
+        Kontrol ($oyunA.Content -match 'name="optionIndex"' -and $oyunA.Content -notmatch "correct") "Öğrenci şık butonlarını görüyor, sayfada doğru cevap bilgisi yok"
+        $cevapA = Gonder "/Student/Answer/$s9" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($cevapA.Content -match "Cevabın kaydedildi") "Öğrenci cevap verdi, cevap kaydedildi"
+        $tekrar = Gonder "/Student/Answer/$s9" @{ optionIndex = 2; __RequestVerificationToken = (Anahtar $cevapA.Content) } $ogrenciA
+        Kontrol ($tekrar.Content -match "zaten cevapladın") "Aynı soruya ikinci kez cevap verilemiyor"
+        $oyunB = Sayfa "/Student/Play/$s9" $ogrenciB
+        $gecersiz = Gonder "/Student/Answer/$s9" @{ optionIndex = 9; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+        Kontrol ($gecersiz.Content -match "Geçersiz şık") "Olmayan bir şık gönderilince reddediliyor"
+        $h = Sayfa "/Session/Host/$s9" $ogretmenT
+        Kontrol ($h.Content -notmatch "Doğru cevap:") "Herkes cevaplamadan öğretmen ekranında doğru cevap gösterilmiyor (ekran sınıfa yansıtılıyor)"
+        $null = Gonder "/Student/Answer/$s9" @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $gecersiz.Content) } $ogrenciB
+        $state9 = (Sayfa "/Session/State/$s9" $ogretmenT).Content | ConvertFrom-Json
+        Kontrol ($state9.answeredCount -eq 2) "Yedek durum adresi (polling) cevap sayısını veriyor: 2"
+        $h = Sayfa "/Session/Host/$s9" $ogretmenT
+        Kontrol ($h.Content -match "Doğru cevap: B") "Herkes cevaplayınca soru kapandı, doğru cevap (B) gösterildi"
+
+        $null = Gonder "/Session/Next/$s9" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s9" $ogrenciA
+        Kontrol ($oyunA.Content -match "1\. soruyu bildin") "Doğru yapan öğrenci önceki sorunun sonucunu görüyor"
+        $oyunB = Sayfa "/Student/Play/$s9" $ogrenciB
+        Kontrol ($oyunB.Content -match "sorun değil" -and $oyunB.Content -match "Doğru cevap: Iki") "Yanlış yapan öğrenci cesaretlendirici mesaj ve doğru cevabı görüyor"
+
+        Yaz "       (5 saniyelik sorunun süresinin dolması bekleniyor...)"
+        Start-Sleep -Seconds 8
+        $gec = Gonder "/Student/Answer/$s9" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($gec.Content -match "Süre doldu") "Süre bittikten sonra gelen cevap kabul edilmiyor (süre sunucuda ölçülüyor)"
+
+        # Hız sınırı: 10 saniyede 10'dan fazla cevap isteği 429 hatası almalı
+        $kodlar = @()
+        foreach ($i in 1..12) {
+            try {
+                $r = Invoke-WebRequest "$url/Student/Answer/$s9" -Method Post -Body @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $oyunB.Content) } `
+                        -WebSession $ogrenciB -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop
+                $kodlar += [int]$r.StatusCode
+            } catch {
+                if ($_.Exception.Response) { $kodlar += [int]$_.Exception.Response.StatusCode } else { $kodlar += 302 }
+            }
+        }
+        Kontrol ($kodlar -contains 429) "Hız sınırı (rate limit) çalışıyor: çok hızlı istek gönderen 429 alıyor"
+        Start-Sleep -Seconds 10   # sayaç sıfırlansın
     }
 }
 catch {

@@ -10,6 +10,7 @@ namespace QuizArena.Business.Services;
 
 // Canlı Oturum ve Katılım modülü (Hafta 7)
 // Oturumun durumu: Waiting (bekleme salonu) -> Active (sorular soruluyor) -> Finished (bitti)
+// Hafta 9: Öğrencinin cevap vermesi, soru süresi ve "soru kapandı mı" kontrolleri eklendi.
 public class SessionService
 {
     private readonly ISessionRepository _sessionRepository;
@@ -94,6 +95,7 @@ public class SessionService
             CurrentQuestionIndex = session.CurrentQuestionIndex,
             QuestionCount = session.Quiz.Questions.Count,
             CurrentQuestion = GetCurrentQuestion(session),
+            AnsweredCount = CountAnswersForCurrentQuestion(session),
             CreatedAt = session.CreatedAt,
             StartedAt = session.StartedAt,
             EndedAt = session.EndedAt
@@ -108,6 +110,26 @@ public class SessionService
                 JoinedAt = p.JoinedAt,
                 TotalScore = p.TotalScore
             });
+        }
+
+        // Hafta 9: Soru kapandıysa (süre bitti ya da herkes cevapladı) doğru cevabı ve
+        // hangi şıkkı kaç kişinin seçtiğini göster. Kapanmadan göstermiyorum çünkü bu ekran
+        // sınıfa yansıtılıyor, öğrenciler cevabı görmesin.
+        var question = GetCurrentQuestionEntity(session);
+        if (question != null)
+        {
+            dto.IsQuestionClosed = IsQuestionClosed(session, question);
+            if (dto.IsQuestionClosed)
+            {
+                var options = question.Options.OrderBy(o => o.OrderNo).ToList();
+                var answers = GetAnswersForQuestion(session, question.Id);
+                for (int i = 0; i < options.Count; i++)
+                {
+                    if (options[i].IsCorrect)
+                        dto.CorrectOptionIndex = i;
+                    dto.OptionCounts.Add(answers.Count(a => a.SelectedOptionId == options[i].Id));
+                }
+            }
         }
 
         return Result<SessionHostDto>.Ok(dto);
@@ -131,6 +153,7 @@ public class SessionService
         session.Status = SessionStatus.Active;
         session.CurrentQuestionIndex = 0;
         session.StartedAt = DateTime.UtcNow;
+        session.QuestionStartedAt = DateTime.UtcNow; // Hafta 9: ilk sorunun süresi başladı
 
         await _sessionRepository.SaveAsync();
         return Result.Ok();
@@ -151,6 +174,7 @@ public class SessionService
         if (session.CurrentQuestionIndex < lastIndex)
         {
             session.CurrentQuestionIndex++;
+            session.QuestionStartedAt = DateTime.UtcNow; // Hafta 9: yeni sorunun süresi başladı
         }
         else
         {
@@ -300,9 +324,134 @@ public class SessionService
             QuestionCount = session.Quiz.Questions.Count,
             MyNickname = me.Nickname,
             ParticipantCount = session.Participants.Count,
-            CurrentQuestion = GetCurrentQuestion(session) // doğru cevap içermiyor
+            CurrentQuestion = GetCurrentQuestion(session), // doğru cevap içermiyor
+            MyTotalScore = me.TotalScore
         };
+
+        // Hafta 9: Mevcut soruya cevap verdiyse hangi şıkkı seçtiğini göster (tekrar cevap veremez)
+        var questions = session.Quiz.Questions.OrderBy(q => q.OrderNo).ToList();
+        var current = GetCurrentQuestionEntity(session);
+        if (current != null)
+        {
+            var myAnswer = me.Answers.FirstOrDefault(a => a.QuestionId == current.Id);
+            if (myAnswer != null)
+            {
+                var options = current.Options.OrderBy(o => o.OrderNo).ToList();
+                int index = options.FindIndex(o => o.Id == myAnswer.SelectedOptionId);
+                dto.MyAnswerIndex = index >= 0 ? index : null;
+
+                // Bu sorudan aldığı puanı soru kapanana kadar göstermiyorum; yoksa puanı artınca
+                // "doğru yaptım" diye anlar ve arkadaşlarına söyleyebilir.
+                dto.MyTotalScore = me.TotalScore - myAnswer.PointsAwarded;
+            }
+        }
+
+        // Bir önceki sorunun sonucu. Oturum bittiyse son sorunun sonucu.
+        int previousIndex = session.Status == SessionStatus.Finished
+            ? session.CurrentQuestionIndex
+            : session.CurrentQuestionIndex - 1;
+        if (session.Status != SessionStatus.Waiting && previousIndex >= 0 && previousIndex < questions.Count)
+        {
+            var previous = questions[previousIndex];
+            var answer = me.Answers.FirstOrDefault(a => a.QuestionId == previous.Id);
+            var correct = previous.Options.FirstOrDefault(o => o.IsCorrect);
+            dto.PreviousResult = new AnswerFeedbackDto
+            {
+                QuestionNo = previousIndex + 1,
+                Answered = answer != null,
+                IsCorrect = answer != null && answer.IsCorrect,
+                Points = answer?.PointsAwarded ?? 0,
+                CorrectOptionText = correct?.Text ?? ""
+            };
+        }
+
         return Result<StudentSessionDto>.Ok(dto);
+    }
+
+    // Hafta 9: Öğrenci mevcut soruya cevap verir. optionIndex: 0 = A, 1 = B ...
+    // Bütün kontroller sunucuda yapılıyor; tarayıcıdan gelen veriye güvenmiyorum.
+    public async Task<Result<AnswerSubmitResultDto>> SubmitAnswerAsync(int sessionId, int studentId, int optionIndex)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        if (session == null)
+            return Result<AnswerSubmitResultDto>.Fail("Oturum bulunamadı.", ErrorType.NotFound);
+
+        var me = session.Participants.FirstOrDefault(p => p.UserId == studentId);
+        if (me == null)
+            return Result<AnswerSubmitResultDto>.Fail("Bu oturuma katılmadınız.", ErrorType.Forbidden);
+
+        // Kural 1: sadece devam eden oturumda cevap verilir
+        var question = GetCurrentQuestionEntity(session);
+        if (question == null)
+            return Result<AnswerSubmitResultDto>.Fail("Şu an cevaplanacak bir soru yok.");
+
+        // Kural 2: bir soruya sadece bir kez cevap verilir
+        if (me.Answers.Any(a => a.QuestionId == question.Id))
+            return Result<AnswerSubmitResultDto>.Fail("Bu soruyu zaten cevapladın.");
+
+        // Kural 3: seçilen şık gerçekten bu sorunun şıkkı olmalı
+        var options = question.Options.OrderBy(o => o.OrderNo).ToList();
+        if (optionIndex < 0 || optionIndex >= options.Count)
+            return Result<AnswerSubmitResultDto>.Fail("Geçersiz şık seçildi.");
+
+        // Kural 4: süre bittiyse cevap kabul edilmez (küçük bir ağ gecikmesi payı var)
+        double elapsedSeconds = GetElapsedSeconds(session);
+        if (elapsedSeconds > question.TimeLimitSeconds + SessionRules.AnswerGraceSeconds)
+            return Result<AnswerSubmitResultDto>.Fail("Süre doldu, cevabın kaydedilmedi.");
+
+        var selected = options[optionIndex];
+        int responseTimeMs = (int)(Math.Min(elapsedSeconds, question.TimeLimitSeconds) * 1000);
+
+        // Hafta 9'da basit puan: doğruysa sorunun puanı, yanlışsa 0.
+        int points = selected.IsCorrect ? question.Points : 0;
+
+        me.Answers.Add(new ParticipantAnswer
+        {
+            QuestionId = question.Id,
+            SelectedOptionId = selected.Id,
+            IsCorrect = selected.IsCorrect,
+            ResponseTimeMs = responseTimeMs,
+            PointsAwarded = points,
+            AnsweredAt = DateTime.UtcNow
+        });
+        me.TotalScore += points;
+
+        try
+        {
+            await _sessionRepository.SaveAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Öğrenci butona çok hızlı iki kez basarsa ikinci kayıt UNIQUE kurala takılır
+            return Result<AnswerSubmitResultDto>.Fail("Bu soruyu zaten cevapladın.");
+        }
+
+        return Result<AnswerSubmitResultDto>.Ok(new AnswerSubmitResultDto
+        {
+            AnsweredCount = CountAnswersForCurrentQuestion(session),
+            ParticipantCount = session.Participants.Count
+        });
+    }
+
+    // ==================== GERÇEK ZAMANLI (Hafta 9) ====================
+
+    // Bu kullanıcı bu oturumun canlı bildirimlerini alabilir mi?
+    // Sadece oturumu açan öğretmen ve oturuma katılan öğrenci alabilir.
+    public async Task<bool> CanWatchAsync(int sessionId, int userId)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        if (session == null)
+            return false;
+        return session.HostId == userId || session.Participants.Any(p => p.UserId == userId);
+    }
+
+    // Öğrenci katılınca öğretmen ekranındaki listeyi güncellemek için
+    public async Task<List<string>> GetParticipantNamesAsync(int sessionId)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        if (session == null)
+            return new List<string>();
+        return session.Participants.OrderBy(p => p.JoinedAt).Select(p => p.Nickname).ToList();
     }
 
     // ==================== YARDIMCI METOTLAR ====================
@@ -320,6 +469,30 @@ public class SessionService
     // Şu an gösterilen soru. Doğru cevap bilgisini bilerek almıyorum.
     private LiveQuestionDto? GetCurrentQuestion(QuizSession session)
     {
+        var question = GetCurrentQuestionEntity(session);
+        if (question == null)
+            return null;
+
+        // Kalan süre: sorunun süresi - geçen süre (eksiye düşmesin)
+        int remaining = (int)Math.Ceiling(question.TimeLimitSeconds - GetElapsedSeconds(session));
+        var dto = new LiveQuestionDto
+        {
+            OrderNo = session.CurrentQuestionIndex + 1,
+            Text = question.Text,
+            TimeLimitSeconds = question.TimeLimitSeconds,
+            Points = question.Points,
+            RemainingSeconds = Math.Max(0, Math.Min(remaining, question.TimeLimitSeconds))
+        };
+        foreach (var option in question.Options.OrderBy(o => o.OrderNo))
+        {
+            dto.Options.Add(option.Text); // sadece metin, IsCorrect yok
+        }
+        return dto;
+    }
+
+    // Hafta 9: Şu anki soru (entity hali). Oturum aktif değilse null.
+    private Question? GetCurrentQuestionEntity(QuizSession session)
+    {
         if (session.Status != SessionStatus.Active)
             return null;
 
@@ -327,19 +500,37 @@ public class SessionService
         if (session.CurrentQuestionIndex < 0 || session.CurrentQuestionIndex >= questions.Count)
             return null;
 
-        var question = questions[session.CurrentQuestionIndex];
-        var dto = new LiveQuestionDto
-        {
-            OrderNo = session.CurrentQuestionIndex + 1,
-            Text = question.Text,
-            TimeLimitSeconds = question.TimeLimitSeconds,
-            Points = question.Points
-        };
-        foreach (var option in question.Options.OrderBy(o => o.OrderNo))
-        {
-            dto.Options.Add(option.Text); // sadece metin, IsCorrect yok
-        }
-        return dto;
+        return questions[session.CurrentQuestionIndex];
+    }
+
+    // Soru ekrana geleli kaç saniye oldu? (eski oturumlarda başlangıç zamanı yoksa 0 sayıyorum)
+    private double GetElapsedSeconds(QuizSession session)
+    {
+        if (session.QuestionStartedAt == null)
+            return 0;
+        return (DateTime.UtcNow - session.QuestionStartedAt.Value).TotalSeconds;
+    }
+
+    private List<ParticipantAnswer> GetAnswersForQuestion(QuizSession session, int questionId)
+    {
+        return session.Participants.SelectMany(p => p.Answers).Where(a => a.QuestionId == questionId).ToList();
+    }
+
+    private int CountAnswersForCurrentQuestion(QuizSession session)
+    {
+        var question = GetCurrentQuestionEntity(session);
+        if (question == null)
+            return 0;
+        return GetAnswersForQuestion(session, question.Id).Count;
+    }
+
+    // Soru kapandı mı? Süre bittiyse ya da herkes cevap verdiyse kapanır.
+    private bool IsQuestionClosed(QuizSession session, Question question)
+    {
+        bool timeIsUp = GetElapsedSeconds(session) >= question.TimeLimitSeconds;
+        bool everyoneAnswered = session.Participants.Count > 0 &&
+                                CountAnswersForCurrentQuestion(session) >= session.Participants.Count;
+        return timeIsUp || everyoneAnswered;
     }
 
     // 6 karakterlik, daha önce kullanılmamış bir katılım kodu üretir (ör. K7P2QX)

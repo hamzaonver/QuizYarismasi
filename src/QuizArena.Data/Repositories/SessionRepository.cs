@@ -17,6 +17,7 @@ public class SessionRepository : Repository<QuizSession>, ISessionRepository
                 .ThenInclude(q => q.Questions)
                     .ThenInclude(q => q.Options)
             .Include(s => s.Participants)
+                .ThenInclude(p => p.Answers) // Hafta 9: verilen cevaplar (kim cevapladı, puan)
             .FirstOrDefaultAsync(s => s.Id == sessionId);
 
         if (session != null)

@@ -7,13 +7,41 @@
 <div class="play-wrap">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <a asp-action="Index" class="small">← Panelim</a>
-        <partial name="_SessionStatusBadge" model="Model.Status" />
+        <div class="d-flex gap-2 align-items-center">
+            @if (Model.Status != SessionStatus.Finished)
+            {
+                <span class="badge bg-secondary live-status" id="live-status">Bağlanıyor…</span>
+            }
+            <partial name="_SessionStatusBadge" model="Model.Status" />
+        </div>
     </div>
 
     <div class="qa-card text-center mb-3">
         <h1 class="h4 fw-bold mb-1">@Model.QuizTitle</h1>
-        <p class="text-muted mb-0">Takma adın: <strong>@Model.MyNickname</strong></p>
+        <p class="text-muted mb-0">Takma adın: <strong>@Model.MyNickname</strong> · Puanın: <strong id="my-score">@Model.MyTotalScore</strong></p>
     </div>
+
+    @* Hafta 9: Bir önceki sorunun sonucu. Soru kapandığı için doğru cevabı göstermek artık güvenli. *@
+    @if (Model.PreviousResult != null)
+    {
+        var r = Model.PreviousResult;
+        <div class="qa-card feedback-card mb-3 @(r.IsCorrect ? "feedback-correct" : "feedback-wrong")">
+            @if (r.IsCorrect)
+            {
+                <p class="fw-bold mb-0">🎉 @r.QuestionNo. soruyu bildin! +@r.Points puan. Harika gidiyorsun!</p>
+            }
+            else if (r.Answered)
+            {
+                <p class="fw-bold mb-1">💪 @r.QuestionNo. soruda olmadı, sorun değil! Bir sonrakinde yaparsın.</p>
+                <p class="small mb-0">Doğru cevap: @r.CorrectOptionText</p>
+            }
+            else
+            {
+                <p class="fw-bold mb-1">⏰ @r.QuestionNo. soruyu cevaplayamadın. Sıradakine hazır ol!</p>
+                <p class="small mb-0">Doğru cevap: @r.CorrectOptionText</p>
+            }
+        </div>
+    }
 
     @if (Model.Status == SessionStatus.Waiting)
     {
@@ -27,21 +55,40 @@
     else if (Model.Status == SessionStatus.Active && Model.CurrentQuestion != null)
     {
         var q = Model.CurrentQuestion;
+        bool answered = Model.MyAnswerIndex != null;
+        bool canAnswer = !answered && q.RemainingSeconds > 0;
         <div class="qa-card">
-            <p class="text-muted fw-bold mb-2">Soru @q.OrderNo / @Model.QuestionCount · ⏱ @q.TimeLimitSeconds sn</p>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <p class="text-muted fw-bold mb-0">Soru @q.OrderNo / @Model.QuestionCount · ★ @q.Points puan</p>
+                <span class="countdown-pill">⏱ <span id="countdown">@q.RemainingSeconds</span> sn</span>
+            </div>
             <p class="fs-4 fw-bold mb-3">@q.Text</p>
 
-            @* Öğrenciye sadece şık metinleri geliyor, doğru cevap bilgisi gönderilmiyor *@
-            <div class="play-options">
-                @for (int i = 0; i < q.Options.Count; i++)
-                {
-                    <div class="option-item opt-@(i + 1)">
-                        <span class="opt-letter">@letters[i]</span>
-                        <span>@q.Options[i]</span>
-                    </div>
-                }
-            </div>
-            <p class="hint text-center mt-3 mb-0">Cevap verme 9. haftada (gerçek zamanlı bağlantı ile) eklenecek.</p>
+            @* Öğrenciye sadece şık metinleri geliyor, doğru cevap bilgisi gönderilmiyor.
+               Hafta 9: Her şık bir buton. Basınca form sunucuya gider, kontroller orada yapılır. *@
+            <form asp-action="Answer" asp-route-id="@Model.SessionId" method="post" id="answer-form">
+                <div class="play-options">
+                    @for (int i = 0; i < q.Options.Count; i++)
+                    {
+                        bool mine = Model.MyAnswerIndex == i;
+                        <button type="submit" name="optionIndex" value="@i"
+                                class="option-item option-button opt-@(i + 1) @(mine ? "selected" : "") @(answered && !mine ? "dimmed" : "")"
+                                disabled="@(!canAnswer)">
+                            <span class="opt-letter">@letters[i]</span>
+                            <span>@q.Options[i]</span>
+                        </button>
+                    }
+                </div>
+            </form>
+
+            @if (answered)
+            {
+                <p class="text-center fw-bold mt-3 mb-0">✅ Cevabın alındı! Öğretmen sonraki soruya geçince sonucu göreceksin.</p>
+            }
+            else
+            {
+                <p class="text-center fw-bold mt-3 mb-0 @(canAnswer ? "d-none" : "")" id="time-up">⏰ Süre doldu! Sonraki soruyu bekle.</p>
+            }
         </div>
     }
     else
@@ -49,7 +96,8 @@
         <div class="qa-card text-center py-5">
             <div class="fs-1 mb-2">🏁</div>
             <h2 class="h4 fw-bold">Oturum sona erdi</h2>
-            <p class="text-muted mb-0">Katıldığın için teşekkürler! Puanların 11. haftada eklenecek.</p>
+            <p class="fs-5 mb-1">Toplam puanın: <strong>@Model.MyTotalScore</strong></p>
+            <p class="text-muted mb-0">Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟</p>
         </div>
     }
 </div>
@@ -57,16 +105,43 @@
 @section Scripts {
     @if (Model.Status != SessionStatus.Finished)
     {
+        <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
         <script>
-            // Her 3 saniyede bir öğretmen bir sonraki soruya geçti mi diye bakıyor
-            startStatePolling(
-                '@Url.Action("PlayState", new { id = Model.SessionId })',
-                '@Model.Status',
-                @Model.CurrentQuestionIndex,
-                function (data) {
-                    var count = document.getElementById("participant-count");
+            // Hafta 9: Öğretmen soruyu değiştirince WebSocket ile anında haber gelir (StateChanged).
+            // Bağlantı kurulamazsa 3 saniyede bir sormaya (polling) geri döner.
+            connectToSession({
+                sessionId: @Model.SessionId,
+                stateUrl: '@Url.Action("PlayState", new { id = Model.SessionId })',
+                status: '@Model.Status',
+                questionIndex: @Model.CurrentQuestionIndex,
+                events: {
+                    ParticipantsChanged: function (names) {
+                        const count = document.getElementById("participant-count");
+                        if (count) count.textContent = names.length;
+                    }
+                },
+                onPollUpdate: function (data) {
+                    const count = document.getElementById("participant-count");
                     if (count) count.textContent = data.participantCount;
+                }
+            });
+
+            // Süre bitince şıkları kilitle (asıl kontrol yine sunucuda)
+            startCountdown("countdown", @(Model.CurrentQuestion?.RemainingSeconds ?? 0), function () {
+                document.querySelectorAll("#answer-form button").forEach(function (b) { b.disabled = true; });
+                const timeUp = document.getElementById("time-up");
+                if (timeUp) timeUp.classList.remove("d-none");
+            });
+
+            // Çift tıklamada iki kez gönderilmesin
+            const form = document.getElementById("answer-form");
+            if (form) {
+                form.addEventListener("submit", function () {
+                    setTimeout(function () {
+                        form.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+                    }, 0);
                 });
+            }
         </script>
     }
 }

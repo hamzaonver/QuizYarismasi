@@ -16,6 +16,9 @@ public class QuizSession : BaseEntity
     public int CurrentQuestionIndex { get; set; } = -1;    // -1 = daha başlamadı
 
     public DateTime? StartedAt { get; set; }
+    // Hafta 9: Mevcut soru ne zaman ekrana geldi? Süre ve cevap hızı buna göre hesaplanıyor.
+    // Saati öğrencinin tarayıcısından değil sunucudan alıyorum, öğrenci saatini değiştirip hile yapamasın.
+    public DateTime? QuestionStartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
 
     public List<Participant> Participants { get; set; } = new();

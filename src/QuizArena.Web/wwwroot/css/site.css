@@ -167,3 +167,19 @@ main { flex: 1; }
 .waiting-dots span:nth-child(2) { animation-delay: .2s; }
 .waiting-dots span:nth-child(3) { animation-delay: .4s; }
 @keyframes bounce { 0%, 80%, 100% { transform: scale(.5); opacity: .5; } 40% { transform: scale(1); opacity: 1; } }
+
+/* ===== Hafta 9: Canlı bağlantı, geri sayım, cevap butonları ===== */
+.live-status { font-weight: 600; }
+.live-box { background: #f1f5f9; border-radius: 12px; padding: .5rem 1rem; min-width: 110px; }
+.live-box-value { font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
+.live-box-label { font-size: .8rem; color: #64748b; }
+.countdown-pill { background: #0f172a; color: #fff; border-radius: 999px; padding: .2rem .7rem; font-weight: 700; }
+.option-button { border: 0; width: 100%; text-align: left; cursor: pointer; transition: transform .1s; }
+.option-button:hover:not(:disabled) { transform: scale(1.02); }
+.option-button:disabled { cursor: default; }
+.option-button.selected { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #0f172a; }
+.option-button.dimmed, .option-button:disabled:not(.selected) { opacity: .45; }
+.option-count { background: rgba(255,255,255,.25); border-radius: 999px; padding: 0 .5rem; font-size: .85rem; }
+.feedback-card { border-left: 6px solid; }
+.feedback-correct { border-left-color: #16a34a; background: #f0fdf4; }
+.feedback-wrong { border-left-color: #f59e0b; background: #fffbeb; }

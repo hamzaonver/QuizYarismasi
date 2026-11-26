@@ -32,6 +32,8 @@ public class LiveQuestionDto
     public int TimeLimitSeconds { get; set; }
     public int Points { get; set; }
     public List<string> Options { get; set; } = new();
+    // Hafta 9: Sorunun bitmesine kaç saniye kaldı (sunucunun saatine göre hesaplanıyor)
+    public int RemainingSeconds { get; set; }
 }
 
 // ===== Öğretmen ekranı =====
@@ -47,6 +49,12 @@ public class SessionHostDto
     public int QuestionCount { get; set; }
     public List<ParticipantDto> Participants { get; set; } = new();
     public LiveQuestionDto? CurrentQuestion { get; set; }
+    // Hafta 9: Mevcut soruya kaç kişi cevap verdi
+    public int AnsweredCount { get; set; }
+    // Süre bittiyse ya da herkes cevapladıysa soru "kapanır", ancak o zaman doğru cevap gösterilir
+    public bool IsQuestionClosed { get; set; }
+    public int? CorrectOptionIndex { get; set; }          // soru kapanmadan null
+    public List<int> OptionCounts { get; set; } = new();  // her şıkkı kaç kişi seçti (kapanınca)
     public DateTime CreatedAt { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
@@ -64,6 +72,28 @@ public class StudentSessionDto
     public string MyNickname { get; set; } = string.Empty;
     public int ParticipantCount { get; set; }
     public LiveQuestionDto? CurrentQuestion { get; set; }
+    // Hafta 9: Öğrenci mevcut soruya cevap verdiyse seçtiği şıkkın sırası (0 = A). Vermediyse null.
+    public int? MyAnswerIndex { get; set; }
+    // Bir önceki sorunun sonucu (soru kapandıktan sonra göstermek güvenli)
+    public AnswerFeedbackDto? PreviousResult { get; set; }
+    public int MyTotalScore { get; set; }
+}
+
+// Hafta 9: Öğrenciye gösterilen "önceki soru" sonucu
+public class AnswerFeedbackDto
+{
+    public int QuestionNo { get; set; }
+    public bool Answered { get; set; }
+    public bool IsCorrect { get; set; }
+    public int Points { get; set; }
+    public string CorrectOptionText { get; set; } = string.Empty;
+}
+
+// Hafta 9: Cevap kaydedilince öğretmen ekranına "kaç kişi cevapladı" bilgisini yollamak için
+public class AnswerSubmitResultDto
+{
+    public int AnsweredCount { get; set; }
+    public int ParticipantCount { get; set; }
 }
 
 // ===== Formdan gelen =====

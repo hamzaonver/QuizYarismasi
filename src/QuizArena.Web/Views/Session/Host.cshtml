@@ -16,7 +16,14 @@
     @* Sol: katılım kodu ve kontroller *@
     <div class="col-lg-5">
         <div class="qa-card text-center">
-            <div class="mb-2"><partial name="_SessionStatusBadge" model="Model.Status" /></div>
+            <div class="mb-2 d-flex justify-content-center gap-2 flex-wrap">
+                <partial name="_SessionStatusBadge" model="Model.Status" />
+                @if (Model.Status != SessionStatus.Finished)
+                {
+                    @* Hafta 9: canlı bağlantının durumu (Canlı / yeniden bağlanıyor / yedek mod) *@
+                    <span class="badge bg-secondary live-status" id="live-status">Bağlanıyor…</span>
+                }
+            </div>
             <h1 class="h4 fw-bold mb-3">@Model.QuizTitle</h1>
 
             @if (Model.Status == SessionStatus.Waiting)
@@ -37,6 +44,18 @@
                 <p class="text-muted mb-1">Katılım kodu</p>
                 <div class="join-code-display small-code">@Model.JoinCode</div>
                 <p class="fw-bold mt-3 mb-2">Soru @(Model.CurrentQuestionIndex + 1) / @Model.QuestionCount</p>
+
+                @* Hafta 9: kalan süre ve kaç kişinin cevapladığı (WebSocket ile anlık güncellenir) *@
+                <div class="d-flex justify-content-center gap-3 mb-3">
+                    <div class="live-box">
+                        <div class="live-box-value" id="countdown">@(Model.IsQuestionClosed ? 0 : Model.CurrentQuestion?.RemainingSeconds ?? 0)</div>
+                        <div class="live-box-label">saniye</div>
+                    </div>
+                    <div class="live-box">
+                        <div class="live-box-value"><span id="answered-count">@Model.AnsweredCount</span>/<span id="answer-total">@Model.Participants.Count</span></div>
+                        <div class="live-box-label">cevapladı</div>
+                    </div>
+                </div>
 
                 <form asp-action="Next" asp-route-id="@Model.Id" method="post">
                     @if (Model.CurrentQuestionIndex + 1 < Model.QuestionCount)
@@ -60,7 +79,7 @@
                 {
                     <p class="small text-muted mb-0">Bitiş: @Model.EndedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p>
                 }
-                <p class="hint mt-3 mb-0">Puanlar ve sonuç analizi 11. ve 12. haftalarda eklenecek.</p>
+                <p class="hint mt-3 mb-0">Sonuç analizi 12. haftada eklenecek.</p>
             }
         </div>
     </div>
@@ -78,16 +97,30 @@
                             <p class="fw-bold fs-5 mb-1">@q.Text</p>
                             <span class="text-muted small text-nowrap">⏱ @q.TimeLimitSeconds sn · ★ @q.Points puan</span>
                         </div>
-                        @* Bu ekran sınıfa yansıtılabilir, bu yüzden doğru şık burada işaretlenmiyor *@
+                        @* Bu ekran sınıfa yansıtılabilir, bu yüzden doğru şık soru kapanana kadar işaretlenmiyor.
+                           Hafta 9: süre bitince ya da herkes cevaplayınca doğru şık ve dağılım gösteriliyor. *@
                         <ul class="option-list">
                             @for (int i = 0; i < q.Options.Count; i++)
                             {
-                                <li class="option-item opt-@(i + 1)">
+                                bool isCorrect = Model.CorrectOptionIndex == i;
+                                <li class="option-item opt-@(i + 1) @(isCorrect ? "correct" : "")">
                                     <span class="opt-letter">@letters[i]</span>
                                     <span>@q.Options[i]</span>
+                                    @if (Model.IsQuestionClosed && i < Model.OptionCounts.Count)
+                                    {
+                                        <span class="ms-auto option-count">@Model.OptionCounts[i] kişi</span>
+                                    }
+                                    @if (isCorrect)
+                                    {
+                                        <span class="check">✓</span>
+                                    }
                                 </li>
                             }
                         </ul>
+                        @if (Model.IsQuestionClosed)
+                        {
+                            <p class="fw-bold text-success mb-0 mt-2">Soru kapandı. Doğru cevap: @letters[Model.CorrectOptionIndex ?? 0]</p>
+                        }
                     </div>
                 </div>
             </div>
@@ -115,15 +148,47 @@
 @section Scripts {
     @if (Model.Status != SessionStatus.Finished)
     {
+        <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
         <script>
-            // Her 3 saniyede bir durumu kontrol et (Hafta 9'da WebSocket ile anlık olacak)
-            startStatePolling(
-                '@Url.Action("State", new { id = Model.Id })',
-                '@Model.Status',
-                @Model.CurrentQuestionIndex,
-                function (data) {
+            // Hafta 9: WebSocket ile canlı bağlantı. Kurulamazsa 3 sn'lik yoklamaya (polling) geçer.
+            const questionClosed = @(Model.IsQuestionClosed ? "true" : "false");
+
+            connectToSession({
+                sessionId: @Model.Id,
+                stateUrl: '@Url.Action("State", new { id = Model.Id })',
+                status: '@Model.Status',
+                questionIndex: @Model.CurrentQuestionIndex,
+                events: {
+                    // Bir öğrenci katıldı -> listeyi güncelle
+                    ParticipantsChanged: function (names) {
+                        updateParticipantList(names);
+                        const total = document.getElementById("answer-total");
+                        if (total) total.textContent = names.length;
+                    },
+                    // Bir öğrenci cevap verdi -> sayacı artır. Herkes cevapladıysa sayfayı
+                    // yenile ki doğru cevap ve dağılım görünsün.
+                    AnswerCountChanged: function (data) {
+                        const answered = document.getElementById("answered-count");
+                        if (answered) answered.textContent = data.answered;
+                        if (!questionClosed && data.answered >= data.total) location.reload();
+                    }
+                },
+                onPollUpdate: function (data) {
                     updateParticipantList(data.participants);
+                    const answered = document.getElementById("answered-count");
+                    if (answered && data.answeredCount !== undefined) answered.textContent = data.answeredCount;
+                }
+            });
+
+            // Süre bitince sayfayı bir kez yenile (soru kapanır, doğru cevap görünür)
+            @if (Model.Status == SessionStatus.Active)
+            {
+                <text>
+                startCountdown("countdown", @(Model.IsQuestionClosed ? 0 : Model.CurrentQuestion?.RemainingSeconds ?? 0), function () {
+                    if (!questionClosed) setTimeout(function () { location.reload(); }, 800);
                 });
+                </text>
+            }
         </script>
     }
 }

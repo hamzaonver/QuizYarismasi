@@ -40,25 +40,153 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Oturum ekranı 3 saniyede bir sunucuya "durum ne?" diye soruyor.
 // Durum (bekliyor/aktif/bitti) ya da soru değiştiyse sayfayı yeniliyor.
-// Hafta 9'da bunun yerine WebSocket (SignalR) ile anlık bildirim gelecek.
+// Hafta 9: Asıl yol artık WebSocket (connectToSession). Bu fonksiyon yedek olarak duruyor:
+// WebSocket hiç açılamazsa ya da bağlantı tamamen koparsa bununla devam ediliyor.
 function startStatePolling(stateUrl, currentStatus, currentQuestionIndex, onUpdate) {
-    setInterval(async function () {
-        try {
-            const response = await fetch(stateUrl, { cache: "no-store" });
-            if (!response.ok) return;
-
-            const data = await response.json();
-
-            if (data.status !== currentStatus || data.currentQuestionIndex !== currentQuestionIndex) {
-                location.reload();
-                return;
-            }
-
-            if (onUpdate) onUpdate(data);
-        } catch (e) {
-            // Bağlantı anlık koptuysa bir sonraki denemeyi bekle
-        }
+    return setInterval(function () {
+        checkStateOnce(stateUrl, currentStatus, currentQuestionIndex, onUpdate);
     }, 3000);
+}
+
+// Sunucuya bir kez "durum ne?" diye sorar, değiştiyse sayfayı yeniler
+async function checkStateOnce(stateUrl, currentStatus, currentQuestionIndex, onUpdate) {
+    try {
+        const response = await fetch(stateUrl, { cache: "no-store" });
+        if (!response.ok) return;
+
+        const data = await response.json(); // gelen JSON'u nesneye çeviriyoruz
+
+        if (data.status !== currentStatus || data.currentQuestionIndex !== currentQuestionIndex) {
+            location.reload();
+            return;
+        }
+
+        if (onUpdate) onUpdate(data);
+    } catch (e) {
+        // Bağlantı anlık koptuysa bir sonraki denemeyi bekle
+    }
+}
+
+// ===== Hafta 9: Gerçek zamanlı bağlantı (SignalR / WebSocket) =====
+//
+// options = {
+//   sessionId: 5,
+//   stateUrl: "/Session/State/5",        // yedek (polling) adresi
+//   status: "Active", questionIndex: 0,  // sayfanın açıldığı andaki durum
+//   events: { ParticipantsChanged: function (data) {...}, ... },
+//   onPollUpdate: function (data) {...}  // polling cevabı gelince
+// }
+function connectToSession(options) {
+    let pollingTimer = null;
+
+    // Yedek plan: 3 saniyede bir sor (Hafta 7'deki yöntem)
+    function startPolling() {
+        if (pollingTimer === null) {
+            setLiveStatus("polling");
+            pollingTimer = startStatePolling(options.stateUrl, options.status, options.questionIndex, options.onPollUpdate);
+        }
+    }
+
+    // signalr.min.js yüklenemediyse (ör. eski tarayıcı) direkt yedek plana geç
+    if (!window.signalR) {
+        startPolling();
+        return;
+    }
+
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/hubs/quiz")
+        // Bağlantı koparsa 0, 2, 5, 10 ve 20 saniye sonra tekrar dener
+        .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
+        .build();
+
+    // Sunucu 30 sn boyunca hiç cevap vermezse bağlantıyı kopmuş say (zaman aşımı)
+    connection.serverTimeoutInMilliseconds = 30000;
+
+    // Oturum başladı / soru değişti / bitti -> sayfayı yenile, yeni hali sunucudan gelsin
+    connection.on("StateChanged", function () {
+        location.reload();
+    });
+
+    // Sayfaya özel olaylar (katılımcı listesi, cevap sayısı ...)
+    Object.keys(options.events || {}).forEach(function (name) {
+        connection.on(name, options.events[name]);
+    });
+
+    // Bağlantı koptu, kendi kendine yeniden bağlanmaya çalışıyor
+    connection.onreconnecting(function () {
+        setLiveStatus("reconnecting");
+    });
+
+    // Yeniden bağlandı. Koptuğu sırada bir olay kaçırmış olabilir, o yüzden
+    // gruba tekrar katılıp durumu bir kez sunucudan kontrol ediyoruz.
+    connection.onreconnected(async function () {
+        try {
+            await connection.invoke("JoinSession", options.sessionId);
+            setLiveStatus("live");
+        } catch (e) {
+            startPolling();
+        }
+        checkStateOnce(options.stateUrl, options.status, options.questionIndex, options.onPollUpdate);
+    });
+
+    // Bütün denemeler başarısız oldu, bağlantı tamamen kapandı -> yedek plan
+    connection.onclose(function () {
+        startPolling();
+    });
+
+    // İlk bağlantı
+    (async function () {
+        try {
+            setLiveStatus("connecting");
+            await connection.start();
+            await connection.invoke("JoinSession", options.sessionId);
+            setLiveStatus("live");
+        } catch (e) {
+            console.warn("Canlı bağlantı kurulamadı, yedek yönteme geçiliyor.", e);
+            startPolling();
+        }
+    })();
+
+    return connection;
+}
+
+// Ekrandaki bağlantı durumu rozetini günceller (id="live-status")
+function setLiveStatus(state) {
+    const badge = document.getElementById("live-status");
+    if (!badge) return;
+
+    const states = {
+        connecting:   { text: "Bağlanıyor…", css: "bg-secondary" },
+        live:         { text: "● Canlı", css: "bg-success" },
+        reconnecting: { text: "Bağlantı koptu, yeniden bağlanıyor…", css: "bg-warning text-dark" },
+        polling:      { text: "Yedek mod (3 sn'de bir yenileniyor)", css: "bg-secondary" }
+    };
+    const s = states[state];
+    badge.className = "badge live-status " + s.css;
+    badge.textContent = s.text;
+}
+
+// Geri sayım: her saniye ekrandaki sayıyı bir azaltır, sıfırda onEnd çalışır
+function startCountdown(elementId, seconds, onEnd) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+
+    let left = seconds;
+    el.textContent = left;
+    if (left <= 0) {
+        if (onEnd) onEnd();
+        return;
+    }
+
+    const timer = setInterval(function () {
+        left--;
+        el.textContent = Math.max(left, 0);
+        if (left <= 5) el.classList.add("text-danger");
+        if (left <= 0) {
+            clearInterval(timer);
+            if (onEnd) onEnd();
+        }
+    }, 1000);
 }
 
 // Öğretmen ekranındaki katılımcı listesini günceller

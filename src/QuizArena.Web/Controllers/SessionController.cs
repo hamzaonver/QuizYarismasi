@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QuizArena.Business.Common;
 using QuizArena.Business.Services;
+using QuizArena.Web.Hubs;
 
 namespace QuizArena.Web.Controllers;
 
@@ -11,10 +12,12 @@ namespace QuizArena.Web.Controllers;
 public class SessionController : Controller
 {
     private readonly SessionService _sessionService;
+    private readonly SessionNotifier _notifier; // Hafta 9: öğrencilere anlık haber vermek için
 
-    public SessionController(SessionService sessionService)
+    public SessionController(SessionService sessionService, SessionNotifier notifier)
     {
         _sessionService = sessionService;
+        _notifier = notifier;
     }
 
     private int TeacherId
@@ -58,7 +61,8 @@ public class SessionController : Controller
         return View(result.Data);
     }
 
-    // Sayfa 3 saniyede bir bunu çağırıp yeni katılımcı var mı, durum değişti mi bakıyor
+    // Sayfa 3 saniyede bir bunu çağırıp yeni katılımcı var mı, durum değişti mi bakıyor.
+    // Hafta 9: Artık asıl yol WebSocket; bu adres sadece bağlantı koparsa yedek olarak kullanılıyor.
     [HttpGet]
     public async Task<IActionResult> State(int id)
     {
@@ -71,7 +75,8 @@ public class SessionController : Controller
         {
             status = s.Status.ToString(),
             currentQuestionIndex = s.CurrentQuestionIndex,
-            participants = s.Participants.Select(p => p.Nickname).ToList()
+            participants = s.Participants.Select(p => p.Nickname).ToList(),
+            answeredCount = s.AnsweredCount // Hafta 9
         });
     }
 
@@ -81,6 +86,8 @@ public class SessionController : Controller
         var result = await _sessionService.StartAsync(id, TeacherId);
         if (!result.Success)
             return ShowError(result, id);
+
+        await _notifier.StateChangedAsync(id); // Hafta 9: öğrencilerin ekranında ilk soru açılsın
 
         TempData["Success"] = "Oturum başladı!";
         return RedirectToAction("Host", new { id });
@@ -93,6 +100,8 @@ public class SessionController : Controller
         if (!result.Success)
             return ShowError(result, id);
 
+        await _notifier.StateChangedAsync(id); // Hafta 9
+
         return RedirectToAction("Host", new { id });
     }
 
@@ -102,6 +111,8 @@ public class SessionController : Controller
         var result = await _sessionService.FinishAsync(id, TeacherId);
         if (!result.Success)
             return ShowError(result, id);
+
+        await _notifier.StateChangedAsync(id); // Hafta 9
 
         TempData["Success"] = "Oturum bitirildi.";
         return RedirectToAction("Host", new { id });
@@ -113,6 +124,8 @@ public class SessionController : Controller
         var result = await _sessionService.CancelAsync(id, TeacherId);
         if (!result.Success)
             return ShowError(result, id);
+
+        await _notifier.StateChangedAsync(id); // Hafta 9: bekleme salonundakiler haberdar olsun
 
         TempData["Success"] = "Oturum iptal edildi.";
         return RedirectToAction("Details", "Quiz", new { id = result.Data });

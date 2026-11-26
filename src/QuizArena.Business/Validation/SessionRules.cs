@@ -12,4 +12,8 @@ public static class SessionRules
     public const int NicknameMaxLength = 20;
 
     public const int MaxParticipants = 50;
+
+    // Hafta 9: Cevap internetten sunucuya gelene kadar biraz gecikebilir.
+    // Süre bittikten sonraki 2 saniye içinde gelen cevabı hâlâ kabul ediyorum.
+    public const int AnswerGraceSeconds = 2;
 }

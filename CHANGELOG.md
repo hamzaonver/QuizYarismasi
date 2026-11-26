@@ -11,6 +11,18 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.9.0] — 26.11.2026 · Hafta 9 · Gerçek zamanlı iletişim (WebSocket)
+
+### Eklendi
+- **SignalR hub'ı** (`/hubs/quiz`): öğretmen ve öğrenci ekranları WebSocket ile bağlı. Öğrenci katılınca, oturum başlayınca, soru değişince, cevap gelince ve oturum bitince ekranlar **anında** güncelleniyor.
+- **Yeniden bağlanma:** bağlantı koparsa 0-2-5-10-20 sn aralıkla tekrar deniyor; ekranda bağlantı durumu rozeti (Canlı / yeniden bağlanıyor / yedek mod). Hiç bağlanamazsa Hafta 7'deki 3 saniyelik yoklamaya geçiyor.
+- **Öğrenci cevap verebiliyor:** şıklar buton oldu. Sunucu kuralları: oturum aktif olmalı, bir soruya bir cevap, geçerli şık, süre içinde (2 sn ağ payı).
+- Soru **geri sayımı** ve sunucu tarafında süre ölçümü (`QuizSessions.QuestionStartedAt`, migration `Hafta9_SoruBaslangicZamani`).
+- Öğretmen ekranında "kaç kişi cevapladı" sayacı; süre bitince ya da herkes cevaplayınca doğru şık ve şık dağılımı.
+- Öğrenciye önceki sorunun sonucu ve cesaretlendirici mesaj ("Bildin!" / "Sorun değil, bir sonrakinde yaparsın!").
+- **Hız sınırı** (rate limit): cevap gönderme kullanıcı başına 10 sn'de 10 istek; aşılırsa 429 sayfası.
+- Entegrasyon testine Hafta 9 bölümü eklendi.
+
 ## [0.8.0] — 12.11.2026 · Vize ara sürümü (Hafta 8)
 
 **Uçtan uca çalışan modüller:** Kullanıcı yönetimi (Hafta 5) + Veritabanı (Hafta 4) + Quiz oluşturma (Hafta 6) + Canlı oturum ve katılım (Hafta 7)

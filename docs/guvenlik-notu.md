@@ -1,4 +1,4 @@
-# Kısa Güvenlik Notu — QuizArena (Hafta 5)
+# Kısa Güvenlik Notu — QuizArena (Hafta 5, Hafta 9-11'de güncellendi)
 
 ## Alınan önlemler
 
@@ -15,11 +15,17 @@
 | Kullanıcı tespiti (user enumeration) | E‑posta yanlış da olsa parola yanlış da olsa aynı mesaj gösterilir ("E‑posta veya parola hatalı") | `AuthService.LoginAsync` |
 | **A05 Güvenlik yapılandırması** — gizli bilgi sızıntısı | `appsettings.json` içinde gizli bilgi yok; geliştirme davet kodu sadece `appsettings.Development.json`'da; üretimde ortam değişkeni `Auth__TeacherInviteCode`. `.env`, `*.db` .gitignore'da | `.gitignore`, `appsettings*.json` |
 | KVKK | Örnek veriler tamamen sentetik ("Demo …", `@quizarena.test`) | `DbInitializer` |
+| **Hafta 9** · Gerçek zamanlı bağlantıya yetkisiz erişim | Hub'da `[Authorize]` (giriş çereziyle doğrulama); gruba sadece oturumun öğretmeni ve katılımcıları girebilir (`CanWatchAsync`); olaylarda doğru cevap yok | `QuizHub.cs` |
+| **Hafta 9** · Hile (süre, çift cevap, uydurma şık) | Süre sunucu saatiyle ölçülür; bir soruya bir cevap (servis + UNIQUE indeks); şık numarası sunucuda kontrol edilir; doğru cevap soru kapanana kadar hiçbir ekrana gitmez | `SessionService.SubmitAnswerAsync` |
+| **Hafta 9** · Hizmet engelleme / spam | Hız sınırı: cevap ve güç kartı isteği kullanıcı başına 10 sn'de 10 (aşarsa 429); AI üretimi öğretmen başına dakikada 5 | `Program.cs` → `AddRateLimiter` |
+| **Hafta 10** · API anahtarının sızması | Anahtar sadece `QUIZARENA_AI_API_KEY` ortam değişkeninde; kodda, `appsettings*.json`'da ve GitHub'da yok. Entegrasyon testi anahtarı geçici olarak gizler | `Program.cs`, `AiSettings.cs` |
+| **Hafta 10** · İstem enjeksiyonu (prompt injection) / hatalı AI çıktısı | Konu en fazla 100 karakter, satır sonları siliniyor; AI çıktısı JSON olarak ayrıştırılıp 10 kurala göre doğrulanıyor; öğretmen onaylamadan quize eklenmiyor; modele öğrenci bilgisi gönderilmiyor (sadece konu) | `AiPromptBuilder`, `AiOutputValidator`, `AiController` |
+| **Hafta 11** · Güç kartı hilesi | Kart türü sunucuda kontrol; her kart bir kez ve bir soruda tek kart (servis + UNIQUE indeks + CHECK); cevaptan sonra kart yok; 50:50 ile elenen şık sunucuda da reddediliyor | `UsePowerCardAsync`, `PowerCardUses` tablosu |
 
 ## Bilinen sınırlamalar / sonraki adımlar
 
 - **HTTPS:** Yayına alırken çerez için `Cookie.SecurePolicy = Always` ayarlanmalı ve HTTPS zorunlu olmalı (Hafta 14).
 - **Rol değişince oturum:** Çerezdeki rol, oturum süresi dolana kadar geçerli. Rol/şifre değişikliğinde oturumu düşürmek için "security stamp" kontrolü eklenebilir.
-- **Kilitleme ile hizmet engelleme:** Saldırgan başkasının e‑postasıyla bilerek 5 hatalı deneme yapıp hesabı kilitleyebilir. İleride IP bazlı hız sınırı (rate limiting, .NET 8'de hazır `AddRateLimiter`) eklenebilir.
+- **Kilitleme ile hizmet engelleme:** Saldırgan başkasının e‑postasıyla bilerek 5 hatalı deneme yapıp hesabı kilitleyebilir. Hafta 9'da `AddRateLimiter` eklendi (cevap ve AI için); giriş sayfasına da IP bazlı sınır eklenebilir.
 - **Parola sıfırlama** henüz yok (e‑posta servisi gerektirir).
 - Hafta 7: Katılım kodu 6 karakter ve rastgele (karışan 0/O, 1/I yok), benzersizliği kontrol ediliyor. Katılım sadece giriş yapmış öğrenciyle; `UserId` formdan değil giriş çerezinden alınıyor. Öğrenci ekranına doğru cevap bilgisi gönderilmiyor.

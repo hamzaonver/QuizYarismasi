@@ -1,16 +1,15 @@
 # QuizArena — Sınıf İçi Oyunlaştırılmış Quiz Yarışması
 
 > Bilgisayar Uygulamaları I · Proje P60 · Bingöl Üniversitesi Bilgisayar Programcılığı
-> Hazırlayan: Hamza Önver (251161043) · Güncel sürüm: **v0.8.0** (vize ara sürümü) · [Sürüm geçmişi](CHANGELOG.md)
+> Hazırlayan: Hamza Önver (251161043) · Güncel sürüm: **v0.11.0** · [Sürüm geçmişi](CHANGELOG.md)
 
-Öğretmenin quiz hazırlayıp sınıfta canlı oturum başlattığı, öğrencilerin katılım koduyla bağlanıp süreye karşı yarıştığı web uygulaması. Puan/lider tablosu, güç kartları ve oturum sonu analizi sonraki haftalarda eklenecek.
+Öğretmenin quiz hazırlayıp (isterse yapay zekâ yardımıyla) sınıfta canlı oturum başlattığı, öğrencilerin katılım koduyla bağlanıp süreye karşı yarıştığı web uygulaması. Ekranlar WebSocket ile anlık güncellenir; süre bonuslu puan, canlı lider tablosu ve güç kartları (2x, 50:50, +10 sn) vardır. Oturum sonu analizi sonraki haftalarda eklenecek.
 
 ![Mimari](docs/mimari.png)
 
 ## Teknolojiler
 
-C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · BCrypt · Bootstrap 5
-(Hafta 9'da gerçek zamanlı iletişim için SignalR eklenecek.)
+C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · BCrypt · Bootstrap 5 · SignalR (WebSocket, Hafta 9) · Claude API (yapay zekâ ile soru üretimi, Hafta 10)
 
 ## Kurulum
 
@@ -68,11 +67,13 @@ Yeni öğretmen hesabı açmak için davet kodu (geliştirme): `OGRETMEN-2026`
 
 `scripts\demo-link.bat` → siteyi açar ve ücretsiz bir tünelle (localhost.run, hesap gerekmez) `https://xxxx.lhr.life` gibi paylaşılabilir bir link verir. Link sadece pencere açıkken çalışır ve her seferinde değişir. Ayrıntı: [demo senaryosu](docs/demo-senaryosu.md#demo-linki-hoca-link-isterse)
 
+**Hafta 9-11 gösterimi:** [docs/demo-hafta-09-11.md](docs/demo-hafta-09-11.md) (gerçek zamanlı bağlantı, AI ile soru üretimi, puan/lider tablosu/güç kartları adım adım)
+
 ## Testler
 
 | Test | Ne yapar | Nasıl çalıştırılır |
 |---|---|---|
-| **Entegrasyon testi** (Hafta 8) | Kayıt → giriş → quiz oluştur → yayınla → oturum → katıl → başlat → bitir; 38 kontrol. **Geçici veritabanı** kullanır, gerçek veriye dokunmaz | `scripts\entegrasyon-testi.bat` (çift tıkla) |
+| **Entegrasyon testi** (Hafta 8'den beri her hafta büyüyor) | Kayıt → giriş → quiz → oturum → katıl → başlat → cevap (H9) → AI ile soru (H10) → puan, lider tablosu, güç kartları (H11); **80 kontrol**. **Geçici veritabanı** kullanır, gerçek veriye dokunmaz; gerçek yapay zekâyı çağırmaz | `scripts\entegrasyon-testi.bat` (çift tıkla) |
 | Hafta 7 testi | Canlı oturum akışını gerçek veritabanında dener, açtığı oturumu iptal eder | `scripts\hafta7-test.bat` |
 
 Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır (depoya gitmez).
@@ -85,17 +86,27 @@ Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır (depoya gitmez).
 | `Auth:TeacherInviteCode` | `appsettings.Development.json` · üretimde `Auth__TeacherInviteCode` | Öğretmen kayıt kodu (gizli) |
 | `Auth:MaxFailedLoginAttempts`, `Auth:LockoutMinutes` | `appsettings.json` | Hesap kilitleme |
 | `Database:SeedDemoData` | `appsettings.Development.json` | Örnek veri yüklensin mi |
+| `QUIZARENA_AI_API_KEY` | **sadece ortam değişkeni** | Yapay zekâ (Claude API) anahtarı. Tanımlı değilse site **demo modunda** örnek sorular üretir |
+| `Ai:Model`, `Ai:TimeoutSeconds` | `appsettings.json` | Yapay zekâ modeli ve zaman aşımı (anahtar burada değil) |
 
 Gizli bilgiler depoya **girmez**; yerel ayarlar için `appsettings.Development.local.json` ya da ortam değişkeni kullan (`.gitignore`'da).
+
+### Yapay zekâ anahtarını tanımlama (isteğe bağlı, Hafta 10)
+
+```
+setx QUIZARENA_AI_API_KEY "sk-ant-..."
+```
+Sonra Visual Studio'yu kapatıp aç. Site açılırken konsolda "Yapay zekâ: gerçek API kullanılacak" yazar. Anahtar yoksa her şey yine çalışır, sadece AI sayfası demo modundadır.
 
 ## Proje yapısı
 
 ```
 src/
-├── QuizArena.Entities   → Varlıklar (User, Quiz, Question, AnswerOption, QuizSession, Participant, ParticipantAnswer)
+├── QuizArena.Entities   → Varlıklar (User, Quiz, Question, AnswerOption, QuizSession, Participant, ParticipantAnswer, PowerCardUse)
 ├── QuizArena.Data       → DbContext, Fluent API ayarları, Repository'ler, Migrations, Seed
 ├── QuizArena.Business   → Servisler, iş kuralları/doğrulama, BCrypt, DTO'lar
-└── QuizArena.Web        → MVC Controller'lar, View'lar, çerez kimlik doğrulama
+│                          Ai/ (yapay zekâ istemcisi ve istem), Scoring/ (puan ve lider tablosu)
+└── QuizArena.Web        → MVC Controller'lar, View'lar, çerez kimlik doğrulama, Hubs/ (SignalR)
 docs/                    → ER diyagramı, mimari, haftalık notlar, güvenlik notu, SQL betikleri, AI günlüğü
 scripts/                 → İlk kurulum betikleri, otomatik testler
 ```
@@ -112,9 +123,9 @@ Ayrıntı: [docs/mimari.md](docs/mimari.md) · [docs/er-diyagrami.md](docs/er-di
 | 6 | Çekirdek Modül A: Quiz oluşturma | ✅ [notlar](docs/haftalar/hafta-06.md) |
 | 7 | Çekirdek Modül B: Canlı oturum ve katılım | ✅ [notlar](docs/haftalar/hafta-07.md) |
 | 8 | VİZE: Ara sürüm (`v0.8.0` etiketi), entegrasyon | ✅ [notlar](docs/haftalar/hafta-08.md) · [demo senaryosu](docs/demo-senaryosu.md) |
-| 9 | Gerçek zamanlı iletişim (SignalR / WebSocket) | ⏳ |
-| 10 | Yapay zekâ ile otomatik soru üretimi | ⏳ |
-| 11 | Puan, lider tablosu, güç kartları | ⏳ |
+| 9 | Gerçek zamanlı iletişim (SignalR / WebSocket) | ✅ [notlar](docs/haftalar/hafta-09.md) |
+| 10 | Yapay zekâ ile otomatik soru üretimi | ✅ [notlar](docs/haftalar/hafta-10.md) |
+| 11 | Puan, lider tablosu, güç kartları | ✅ [notlar](docs/haftalar/hafta-11.md) |
 | 12 | Sonuç analizi ve rapor | ⏳ |
 | 13 | Test ve hata ayıklama | ⏳ |
 | 14 | Dokümantasyon ve dağıtım hazırlığı | ⏳ |

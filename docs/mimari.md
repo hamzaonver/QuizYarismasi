@@ -104,17 +104,34 @@ QuizArena/
 6. `QuestionRepository.AddAsync` + `SaveAsync` → EF Core `INSERT` komutlarını tek işlemde çalıştırır
 7. Başarılıysa quiz sayfasına yönlendirme + "Soru eklendi" mesajı
 
-## Modüller ve veri akışı (Hafta 8 · v0.8.0)
+## Modüller ve veri akışı (Hafta 11 · v0.11.0)
 
 | Modül (hafta) | Controller (Web) | Servis (Business) | Repository (Data) | Tablolar |
 |---|---|---|---|---|
 | Kullanıcı (5) | `AccountController` | `AuthService` | `UserRepository` | `Users` |
 | Quiz oluşturma (6) | `QuizController` | `QuizService` + `QuizValidator` | `QuizRepository`, `QuestionRepository` | `Quizzes`, `Questions`, `AnswerOptions` |
 | Canlı oturum (7) | `SessionController` (öğretmen), `StudentController` (öğrenci) | `SessionService` | `SessionRepository` (+ `QuizRepository`) | `QuizSessions`, `Participants` |
+| Gerçek zamanlı (9) | `QuizHub` (SignalR, `/hubs/quiz`) + `SessionNotifier`; `StudentController.Answer` | `SessionService.SubmitAnswerAsync`, `CanWatchAsync` | `SessionRepository` | `ParticipantAnswers`, `QuizSessions.QuestionStartedAt` |
+| AI ile soru üretimi (10) | `AiController` | `AiQuestionService` + `AiPromptBuilder` + `AiOutputValidator`; `IAiClient` (`AnthropicAiClient` / `DemoAiClient`) | `QuizRepository` (ekleme `QuizService` ile) | `Questions`, `AnswerOptions` |
+| Puan ve lider tablosu (11) | `StudentController.UsePowerCard`, `Leaderboard`; `SessionNotifier.LeaderboardChangedAsync` | `ScoreCalculator`, `LeaderboardBuilder`, `PowerCardRules`, `SessionService.UsePowerCardAsync` | `SessionRepository` | `ParticipantAnswers`, `Participants`, `PowerCardUses` |
 
 **Modüller birbirine nasıl bağlı:**
 - Giriş yapan kullanıcının **Id'si ve rolü** çerezden okunur (Hafta 5) → Quiz ve Oturum modülleri "bu kayıt bu kullanıcının mı?" kontrolünü bununla yapar.
 - Oturum modülü quizi `QuizRepository` üzerinden okur: sadece **yayındaki ve sorusu olan** quizden oturum açılır (Hafta 6 → 7).
 - Quiz modülü oturum tablosuna bakar: oturumu olan quizin **soruları kilitlenir**, quiz **silinemez**, açık oturumu varsa **yayından kaldırılamaz** (Hafta 7 → 6, Hafta 8 düzeltmesi).
 - Öğrenci, `Participants` tablosu üzerinden oturuma bağlanır (`SessionId` + `UserId`).
+- **Hafta 9:** Controller bir işi bitirince `SessionNotifier` ile o oturumun SignalR grubuna olay gönderir (`StateChanged`, `ParticipantsChanged`, `AnswerCountChanged`). Tarayıcı bağlanamazsa Hafta 7'deki 3 sn'lik yoklamaya döner.
+- **Hafta 10:** AI ile üretilen sorular önizlemeden sonra `QuizService.AddQuestionAsync` ile eklenir; yani elle eklenen soruyla aynı kurallar (Hafta 6) uygulanır. Yapay zekâ servisi bir arayüzün (`IAiClient`) arkasında; anahtar yoksa demo istemcisi kullanılır.
+- **Hafta 11:** Cevap kaydedilirken (Hafta 9) puan `ScoreCalculator` ile hesaplanır; lider tablosu cevaplardan `LeaderboardBuilder` ile üretilir ve soru kapanınca `LeaderboardChanged` olayıyla yayınlanır.
+
+### Gerçek zamanlı akış (Hafta 9)
+
+```
+Öğretmen tarayıcısı ─┐                               ┌─ Öğrenci tarayıcısı (×N)
+   WebSocket          │   /hubs/quiz  (QuizHub)        │   WebSocket
+   JoinSession(5) ────┼──► grup "oturum-5" ◄───────────┼── JoinSession(5)
+                      │          ▲                     │
+POST /Session/Next/5 ─┘          │ SendAsync("StateChanged")
+   SessionController ──► SessionService (DB) ──► SessionNotifier
+```
 

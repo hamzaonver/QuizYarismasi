@@ -21,7 +21,7 @@
                 @if (Model.Status != SessionStatus.Finished)
                 {
                     @* Hafta 9: canlı bağlantının durumu (Canlı / yeniden bağlanıyor / yedek mod) *@
-                    <span class="badge bg-secondary live-status" id="live-status">Bağlanıyor…</span>
+                    <span class="badge bg-secondary live-status" id="live-status" role="status" aria-live="polite">Bağlanıyor…</span>
                 }
             </div>
             <h1 class="h4 fw-bold mb-3">@Model.QuizTitle</h1>

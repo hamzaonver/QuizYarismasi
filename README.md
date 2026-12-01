@@ -1,117 +1,127 @@
 # QuizArena — Sınıf İçi Oyunlaştırılmış Quiz Yarışması
 
 > Bilgisayar Uygulamaları I · Proje P60 · Bingöl Üniversitesi Bilgisayar Programcılığı
-> Hazırlayan: Hamza Önver (251161043) · Güncel sürüm: **v0.11.0** · [Sürüm geçmişi](CHANGELOG.md)
+> Hazırlayan: **Hamza Önver** (251161043) · Güncel sürüm: **v0.14.0** · [Sürüm geçmişi](CHANGELOG.md)
 
-Öğretmenin quiz hazırlayıp (isterse yapay zekâ yardımıyla) sınıfta canlı oturum başlattığı, öğrencilerin katılım koduyla bağlanıp süreye karşı yarıştığı web uygulaması. Ekranlar WebSocket ile anlık güncellenir; süre bonuslu puan, canlı lider tablosu ve güç kartları (2x, 50:50, +10 sn) vardır. Oturum sonu analizi sonraki haftalarda eklenecek.
+Öğretmenin quiz hazırlayıp (isterse yapay zekâ yardımıyla) sınıfta canlı yarışma başlattığı, öğrencilerin telefonlarından 6 haneli kodla katılıp süreye karşı yarıştığı web uygulaması. Amaç: çocukları **yarışarak öğrenmeye teşvik etmek**. Yanlışa eksi puan yok, her cevaptan sonra cesaretlendirici bir geri bildirim var.
 
-![Mimari](docs/mimari.png)
+![Öğretmenin canlı ekranı](docs/ekran-goruntuleri/06-ogretmen-canli-ekran.png)
 
-## Teknolojiler
+## Özellikler
 
-C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · BCrypt · Bootstrap 5 · SignalR (WebSocket, Hafta 9) · Claude API (yapay zekâ ile soru üretimi, Hafta 10)
-
-## Kurulum
-
-### Gereksinimler
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Visual Studio 2022 (17.8+) **veya** VS Code + C# Dev Kit
-- (İsteğe bağlı) [DB Browser for SQLite](https://sqlitebrowser.org/) — veritabanını görmek için
-
-### İlk kurulum (bir kez)
-
-**Windows (PowerShell):**
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\ilk-kurulum.ps1
-```
-**macOS / Linux:**
-```bash
-bash scripts/ilk-kurulum.sh
-```
-
-Betik şunları yapar: paketleri indirir (`dotnet restore`), `dotnet-ef` aracını kurar, ilk migration'ı oluşturur (`InitialCreate`), migration'ın SQL'ini `docs/database/migration.sql` dosyasına yazar ve projeyi derler.
+| | |
+|---|---|
+| 👩‍🏫 **Quiz hazırlama** | 2–6 şıklı sorular, süre ve puan, sıralama, yayınlama, kopyalama |
+| 🤖 **Yapay zekâ ile soru üretimi** | Konu yaz → sorular gelir → kod kontrol eder (çift doğru şık, "hepsi/hiçbiri" vb. elenir) → öğretmen seçer. Anahtar yoksa demo modu |
+| ⚡ **Gerçek zamanlı yarışma** | WebSocket (SignalR): katılım, soru geçişi, cevap sayacı anında; bağlantı koparsa kendisi yeniden bağlanır |
+| 🏆 **Puan ve lider tablosu** | Doğru cevap yarı puan + hız bonusu; canlı lider tablosu; sonunda kürsü |
+| 🃏 **Güç kartları** | 2x Puan, 50:50, +10 saniye (her biri oturumda bir kez) |
+| 📊 **Sonuç raporu** | Sınıf başarısı, soru zorluk analizi, en çok karıştırılan şık, öğrenci durumu, grafikler, CSV ve PDF |
+| 🔒 **Güvenlik** | BCrypt parola, hesap kilidi, rol ve sahiplik kontrolü, CSRF, hız sınırı, güvenlik başlıkları; doğru cevap soru kapanana kadar hiçbir ekrana gitmez |
+| ♿ **Erişilebilirlik** | Klavyeyle cevap (1–4 / A–D), "içeriğe geç" bağlantısı, ekran okuyucu etiketleri, odak çerçeveleri, hareket azaltma desteği, mobil uyumlu |
 
 <details>
-<summary>Betik yerine komutları elle çalıştırmak istersen</summary>
+<summary>📸 Daha fazla ekran görüntüsü</summary>
 
-```bash
-dotnet restore
-dotnet tool install --global dotnet-ef --version 8.0.11
-dotnet ef migrations add InitialCreate --project src/QuizArena.Data --startup-project src/QuizArena.Web
-dotnet build
-```
+| | |
+|---|---|
+| ![Ana sayfa](docs/ekran-goruntuleri/01-ana-sayfa.png) | ![AI ile soru üretimi](docs/ekran-goruntuleri/03-ai-soru-uretimi.png) |
+| ![Bekleme salonu](docs/ekran-goruntuleri/04-bekleme-salonu.png) | ![Kürsü](docs/ekran-goruntuleri/08-kursu.png) |
+| ![Sonuç raporu](docs/ekran-goruntuleri/09-sonuc-raporu.png) | <img src="docs/ekran-goruntuleri/05-ogrenci-soru-mobil.png" width="220"> <img src="docs/ekran-goruntuleri/07-guc-karti-mobil.png" width="220"> |
+
 </details>
 
-> ⚠️ Migration'ı **uygulamayı ilk kez çalıştırmadan önce** oluştur. Migration yokken uygulama şemayı geçici olarak doğrudan oluşturur; sonradan migration eklersen `quizarena.db` dosyasını silip yeniden çalıştır.
+## Hızlı başlangıç
 
-### Çalıştırma
+**Gereksinim:** [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). (İsteğe bağlı: Visual Studio 2022 17.8+ ya da VS Code + C# Dev Kit.)
 
 ```bash
+git clone https://github.com/hamzaonver/QuizYarismasi.git
+cd QuizYarismasi
 dotnet run --project src/QuizArena.Web
 ```
-ya da Visual Studio'da `QuizArena.sln` → başlangıç projesi **QuizArena.Web** → F5.
 
-İlk çalıştırmada `src/QuizArena.Web/quizarena.db` oluşturulur ve geliştirme ortamında sentetik örnek veriyle doldurulur.
+Konsolda yazan adresi aç (ör. `http://localhost:5xxx`). **Visual Studio ile:** `QuizArena.sln` → başlangıç projesi **QuizArena.Web** → **F5**.
 
-### Demo hesaplar (yalnızca geliştirme ortamı, sentetik veri)
+İlk çalıştırmada:
+- `src/QuizArena.Web/quizarena.db` (SQLite) **kendiliğinden** oluşur; tablolar migration'larla kurulur. Ayrıca veritabanı programı ya da `dotnet-ef` gerekmez.
+- Geliştirme ortamında örnek veri (sentetik) yüklenir: hazır quizler ve bitmiş örnek bir oturum (`DEMO01`, raporu dolu).
 
-| Rol | E‑posta | Parola |
+### Demo hesaplar (sadece geliştirme ortamı)
+
+| Rol | E-posta | Parola |
 |---|---|---|
 | Öğretmen | `ogretmen@quizarena.test` | `Ogretmen123!` |
 | Öğretmen 2 | `ogretmen2@quizarena.test` | `Ogretmen123!` |
-| Öğrenci | `ogrenci1@quizarena.test` … `ogrenci4@…` | `Ogrenci123!` |
+| Öğrenci | `ogrenci1@quizarena.test` … `ogrenci4@quizarena.test` | `Ogrenci123!` |
 
 Yeni öğretmen hesabı açmak için davet kodu (geliştirme): `OGRETMEN-2026`
 
-## Canlı demo linki (Hafta 8)
+**Denemek için:** bir pencerede öğretmen, gizli pencerede (Ctrl+Shift+N) öğrenci olarak gir. Ayrıntılı adımlar: [Kullanım kılavuzu](docs/kullanim-kilavuzu.md)
 
-`scripts\demo-link.bat` → siteyi açar ve ücretsiz bir tünelle (localhost.run, hesap gerekmez) `https://xxxx.lhr.life` gibi paylaşılabilir bir link verir. Link sadece pencere açıkken çalışır ve her seferinde değişir. Ayrıntı: [demo senaryosu](docs/demo-senaryosu.md#demo-linki-hoca-link-isterse)
+## Yapılandırma (ortam değişkenleri)
 
-**Hafta 9-11 gösterimi:** [docs/demo-hafta-09-11.md](docs/demo-hafta-09-11.md) (gerçek zamanlı bağlantı, AI ile soru üretimi, puan/lider tablosu/güç kartları adım adım)
+Gizli bilgiler (**davet kodu, AI anahtarı**) koda ve `appsettings.json`'a yazılmaz; ortam değişkeniyle verilir. Ortam değişkeninde `:` yerine `__` yazılır.
+
+| Ayar | Ortam değişkeni | Varsayılan | Açıklama |
+|---|---|---|---|
+| Ortam | `ASPNETCORE_ENVIRONMENT` | `Production` | `Development`: örnek veri + demo bilgileri |
+| Veritabanı | `ConnectionStrings__Default` | `Data Source=quizarena.db` | SQLite dosyası |
+| Öğretmen davet kodu | `Auth__TeacherInviteCode` | boş (kapalı) | Geliştirmede `OGRETMEN-2026` |
+| Örnek veri | `Database__SeedDemoData` | `false` | Geliştirmede `true` |
+| Yapay zekâ anahtarı | `QUIZARENA_AI_API_KEY` | yok → **demo modu** | Claude API anahtarı |
+| Yapay zekâ modeli | `Ai__Model` | `claude-haiku-5-5` | |
+
+Yapay zekâ anahtarı tanımlamak (Windows): `setx QUIZARENA_AI_API_KEY "sk-ant-..."` → Visual Studio'yu kapatıp aç. Site açılırken konsolda "Yapay zekâ: gerçek API kullanılacak" yazar.
 
 ## Testler
 
-| Test | Ne yapar | Nasıl çalıştırılır |
+| Test | Ne yapar | Çalıştırma |
 |---|---|---|
-| **Entegrasyon testi** (Hafta 8'den beri her hafta büyüyor) | Kayıt → giriş → quiz → oturum → katıl → başlat → cevap (H9) → AI ile soru (H10) → puan, lider tablosu, güç kartları (H11); **80 kontrol**. **Geçici veritabanı** kullanır, gerçek veriye dokunmaz; gerçek yapay zekâyı çağırmaz | `scripts\entegrasyon-testi.bat` (çift tıkla) |
-| Hafta 7 testi | Canlı oturum akışını gerçek veritabanında dener, açtığı oturumu iptal eder | `scripts\hafta7-test.bat` |
+| **Birim + entegrasyon** (xUnit) | 65 birim testi (puan, lider tablosu, AI doğrulama, kurallar, rapor) + 29 entegrasyon testi (servis + bellekte SQLite). Test kapsamını da yazar | `dotnet test` · `scripts\birim-testleri.bat` |
+| **Uçtan uca** | Siteyi açıp kayıt → quiz → oturum → cevap → AI → puan → rapor akışını dener; **95 kontrol**. Geçici veritabanı kullanır | `scripts\entegrasyon-testi.bat` |
+| **Temiz kurulum** | Projeyi boş bir klasöre kopyalayıp bu README'deki adımları uygular (restore, build, test, çalıştır) | `scripts\temiz-kurulum-testi.bat` |
 
-Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır (depoya gitmez).
+Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır. Test raporu ve hata kaydı: [hafta-13.md](docs/haftalar/hafta-13.md) · [hata-kaydi.md](docs/hata-kaydi.md)
 
-## Yapılandırma
+## Dağıtım
 
-| Ayar | Dosya / ortam değişkeni | Açıklama |
-|---|---|---|
-| `ConnectionStrings:Default` | `appsettings.json` | SQLite dosya yolu |
-| `Auth:TeacherInviteCode` | `appsettings.Development.json` · üretimde `Auth__TeacherInviteCode` | Öğretmen kayıt kodu (gizli) |
-| `Auth:MaxFailedLoginAttempts`, `Auth:LockoutMinutes` | `appsettings.json` | Hesap kilitleme |
-| `Database:SeedDemoData` | `appsettings.Development.json` | Örnek veri yüklensin mi |
-| `QUIZARENA_AI_API_KEY` | **sadece ortam değişkeni** | Yapay zekâ (Claude API) anahtarı. Tanımlı değilse site **demo modunda** örnek sorular üretir |
-| `Ai:Model`, `Ai:TimeoutSeconds` | `appsettings.json` | Yapay zekâ modeli ve zaman aşımı (anahtar burada değil) |
-
-Gizli bilgiler depoya **girmez**; yerel ayarlar için `appsettings.Development.local.json` ya da ortam değişkeni kullan (`.gitignore`'da).
-
-### Yapay zekâ anahtarını tanımlama (isteğe bağlı, Hafta 10)
-
-```
-setx QUIZARENA_AI_API_KEY "sk-ant-..."
-```
-Sonra Visual Studio'yu kapatıp aç. Site açılırken konsolda "Yapay zekâ: gerçek API kullanılacak" yazar. Anahtar yoksa her şey yine çalışır, sadece AI sayfası demo modundadır.
+- **Okul bilgisayarında / sunucuda:** `scripts\yayin-paketi.bat` → `yayin\QuizArena\BASLAT.bat`. Ayrıntı ve kontrol listesi: [docs/dagitim.md](docs/dagitim.md)
+- **Geçici canlı link (sunum için):** `scripts\demo-link.bat` → internetten açılabilen `https://...trycloudflare.com` linki verir; pencere kapanınca link de kapanır. Ayrıntı: [demo senaryosu](docs/demo-senaryosu.md#demo-linki-hoca-link-isterse)
+- **Sağlık kontrolü:** `/saglik` → `Healthy`
 
 ## Proje yapısı
 
 ```
+QuizArena.sln
 src/
-├── QuizArena.Entities   → Varlıklar (User, Quiz, Question, AnswerOption, QuizSession, Participant, ParticipantAnswer, PowerCardUse)
-├── QuizArena.Data       → DbContext, Fluent API ayarları, Repository'ler, Migrations, Seed
-├── QuizArena.Business   → Servisler, iş kuralları/doğrulama, BCrypt, DTO'lar
-│                          Ai/ (yapay zekâ istemcisi ve istem), Scoring/ (puan ve lider tablosu)
-└── QuizArena.Web        → MVC Controller'lar, View'lar, çerez kimlik doğrulama, Hubs/ (SignalR)
-docs/                    → ER diyagramı, mimari, haftalık notlar, güvenlik notu, SQL betikleri, AI günlüğü
-scripts/                 → İlk kurulum betikleri, otomatik testler
+├── QuizArena.Entities   → Tablo sınıfları ve enum'lar
+├── QuizArena.Data       → DbContext, ilişki/indeks/CHECK ayarları, repository'ler, migration'lar, örnek veri
+├── QuizArena.Business   → İş kuralları: Services/, Validation/, Ai/ (yapay zekâ), Scoring/ (puan),
+│                          Analysis/ (rapor), Common/
+└── QuizArena.Web        → Controller'lar, Razor View'lar, Hubs/ (SignalR), Infrastructure/, wwwroot/
+tests/QuizArena.Tests    → xUnit: Unit/, Integration/
+docs/                    → Teknik dokümantasyon, mimari, ER, dağıtım, kullanım kılavuzu, haftalık notlar, AI günlüğü
+scripts/                 → Testler, yayın paketi, demo linki
 ```
 
-Ayrıntı: [docs/mimari.md](docs/mimari.md) · [docs/er-diyagrami.md](docs/er-diyagrami.md)
+Bağımlılık yönü: **Web → Business → Data → Entities**.
+
+## Dokümantasyon
+
+| Belge | İçerik |
+|---|---|
+| [Teknik dokümantasyon](docs/teknik-dokumantasyon.md) | Mimari, modüller, veri modeli, **HTTP ve SignalR uç noktaları**, iş kuralları, ayarlar |
+| [Mimari](docs/mimari.md) · [ER diyagramı](docs/er-diyagrami.md) | Katmanlar, tablolar ve ilişkiler |
+| [Kullanım kılavuzu](docs/kullanim-kilavuzu.md) | Öğretmen ve öğrenci için adım adım |
+| [Dağıtım rehberi](docs/dagitim.md) | Yayın paketi, sunucu, kontrol listesi, olası sorunlar |
+| [Güvenlik notu](docs/guvenlik-notu.md) · [Hata kaydı](docs/hata-kaydi.md) | Tehditler ve önlemler · düzeltilen ve bilinen hatalar |
+| [Haftalık notlar](docs/haftalar/) | Her haftanın yapılanları ve sözlü sınav cevapları |
+| [Rapor ve AI günlüğü](docs/rapor-ve-ai-gunlugu/) | Haftalık ilerleme raporları (Şablon 9) ve yapay zekâ kullanım günlükleri (Şablon 8) |
+
+## Teknolojiler
+
+C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · ASP.NET Core SignalR · BCrypt.Net · Bootstrap 5 · Claude API (isteğe bağlı) · xUnit
 
 ## Yol haritası
 
@@ -122,15 +132,19 @@ Ayrıntı: [docs/mimari.md](docs/mimari.md) · [docs/er-diyagrami.md](docs/er-di
 | 5 | Kullanıcı yönetimi ve kimlik doğrulama | ✅ [notlar](docs/haftalar/hafta-05.md) · [güvenlik notu](docs/guvenlik-notu.md) |
 | 6 | Çekirdek Modül A: Quiz oluşturma | ✅ [notlar](docs/haftalar/hafta-06.md) |
 | 7 | Çekirdek Modül B: Canlı oturum ve katılım | ✅ [notlar](docs/haftalar/hafta-07.md) |
-| 8 | VİZE: Ara sürüm (`v0.8.0` etiketi), entegrasyon | ✅ [notlar](docs/haftalar/hafta-08.md) · [demo senaryosu](docs/demo-senaryosu.md) |
+| 8 | VİZE: Ara sürüm, entegrasyon | ✅ [notlar](docs/haftalar/hafta-08.md) · [demo senaryosu](docs/demo-senaryosu.md) |
 | 9 | Gerçek zamanlı iletişim (SignalR / WebSocket) | ✅ [notlar](docs/haftalar/hafta-09.md) |
 | 10 | Yapay zekâ ile otomatik soru üretimi | ✅ [notlar](docs/haftalar/hafta-10.md) |
-| 11 | Puan, lider tablosu, güç kartları | ✅ [notlar](docs/haftalar/hafta-11.md) |
-| 12 | Sonuç analizi ve rapor | ⏳ |
-| 13 | Test ve hata ayıklama | ⏳ |
-| 14 | Dokümantasyon ve dağıtım hazırlığı | ⏳ |
+| 11 | Puan, lider tablosu, güç kartları | ✅ [notlar](docs/haftalar/hafta-11.md) · [demo 9-11](docs/demo-hafta-09-11.md) |
+| 12 | Sonuç analizi ve rapor | ✅ [notlar](docs/haftalar/hafta-12.md) |
+| 13 | Test ve hata ayıklama | ✅ [notlar](docs/haftalar/hafta-13.md) |
+| 14 | Dokümantasyon, arayüz iyileştirme, dağıtım hazırlığı | ✅ [notlar](docs/haftalar/hafta-14.md) |
 | 15 | Final sürüm ve savunma | ⏳ |
 
 ## Yapay zekâ kullanımı
 
-Projede yapay zekâ destekli araçlar kullanılmaktadır; her kullanım [docs/rapor-ve-ai-gunlugu/](docs/rapor-ve-ai-gunlugu/) klasöründe (AI günlüğü + haftalık ilerleme raporu) belgelenir.
+Projede yapay zekâ iki şekilde var: (1) **ürünün parçası olarak** soru üretiminde (Hafta 10), (2) **geliştirme sırasında** yardımcı araç olarak. Her kullanım [docs/rapor-ve-ai-gunlugu/](docs/rapor-ve-ai-gunlugu/) klasöründe haftalık AI günlüğüne işlenmiştir; teslim edilen her kod parçası açıklanabilir durumdadır.
+
+## Lisanslar
+
+Kullanılan açık kaynak bileşenler: Bootstrap, jQuery (MIT), @microsoft/signalr (MIT, `wwwroot/lib/microsoft-signalr/LICENSE.txt`), Nunito yazı tipi (SIL OFL, `wwwroot/lib/nunito/OFL.txt`).

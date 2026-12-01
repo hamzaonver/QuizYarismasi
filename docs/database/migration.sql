@@ -124,3 +124,37 @@ VALUES ('20261015160221_InitialCreate', '8.0.11');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+
+ALTER TABLE "QuizSessions" ADD "QuestionStartedAt" TEXT NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261126172639_Hafta9_SoruBaslangicZamani', '8.0.11');
+
+COMMIT;
+
+BEGIN TRANSACTION;
+
+CREATE TABLE "PowerCardUses" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_PowerCardUses" PRIMARY KEY AUTOINCREMENT,
+    "ParticipantId" INTEGER NOT NULL,
+    "QuestionId" INTEGER NOT NULL,
+    "CardType" INTEGER NOT NULL,
+    "UsedAt" TEXT NOT NULL,
+    "CreatedAt" TEXT NOT NULL,
+    CONSTRAINT "CK_PowerCardUses_CardType" CHECK ("CardType" IN (1, 2, 3)),
+    CONSTRAINT "FK_PowerCardUses_Participants_ParticipantId" FOREIGN KEY ("ParticipantId") REFERENCES "Participants" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_PowerCardUses_Questions_QuestionId" FOREIGN KEY ("QuestionId") REFERENCES "Questions" ("Id") ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX "IX_PowerCardUses_ParticipantId_CardType" ON "PowerCardUses" ("ParticipantId", "CardType");
+
+CREATE UNIQUE INDEX "IX_PowerCardUses_ParticipantId_QuestionId" ON "PowerCardUses" ("ParticipantId", "QuestionId");
+
+CREATE INDEX "IX_PowerCardUses_QuestionId" ON "PowerCardUses" ("QuestionId");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261126174714_Hafta11_GucKartlari', '8.0.11');
+
+COMMIT;
+

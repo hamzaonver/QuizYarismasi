@@ -4,14 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · QuizArena</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <meta name="description" content="QuizArena: sınıf içi oyunlaştırılmış quiz yarışması. Öğretmen quiz hazırlar, öğrenciler katılım koduyla yarışır." />
+    <meta name="theme-color" content="#6c2bd9" />
+    @* Hafta 14: Yazı tipi artık kendi sunucumuzda (internet yokken de çalışır, Google'a istek gitmez) *@
+    <link rel="stylesheet" href="~/lib/nunito/nunito.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    @* Hafta 14 (erişilebilirlik): klavyeyle gezenler menüyü atlayıp doğrudan içeriğe geçebilsin *@
+    <a class="skip-link" href="#icerik">İçeriğe geç</a>
     <header>
-        <nav class="navbar navbar-expand-md navbar-dark qa-navbar">
+        <nav class="navbar navbar-expand-md navbar-dark qa-navbar" aria-label="Ana menü">
             <div class="container">
                 <a class="navbar-brand qa-brand" asp-controller="Home" asp-action="Index">
                     <span class="qa-brand-mark">Q</span> QuizArena
@@ -59,7 +63,7 @@
         </nav>
     </header>
 
-    <main class="container py-4" role="main">
+    <main class="container py-4" role="main" id="icerik" tabindex="-1">
         @if (TempData["Success"] is string success)
         {
             <div class="alert alert-success alert-dismissible fade show" role="alert">

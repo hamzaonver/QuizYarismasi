@@ -1,6 +1,6 @@
 # ER Diyagramı — QuizArena
 
-> Hafta 3 teslimi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
+> Hafta 3 teslimi; Hafta 9 (`QuestionStartedAt`) ve Hafta 11 (`PowerCardUses`) ile güncellendi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
 
 ```mermaid
 erDiagram
@@ -14,6 +14,8 @@ erDiagram
     PARTICIPANTS ||--o{ PARTICIPANT_ANSWERS : "verir"
     QUESTIONS ||--o{ PARTICIPANT_ANSWERS : "cevaplanır"
     ANSWER_OPTIONS |o--o{ PARTICIPANT_ANSWERS : "seçilir"
+    PARTICIPANTS ||--o{ POWER_CARD_USES : "kullanır"
+    QUESTIONS ||--o{ POWER_CARD_USES : "hangi soruda"
 
     USERS {
         int Id PK
@@ -60,6 +62,7 @@ erDiagram
         string JoinCode UK
         int Status "0=Bekliyor 1=Aktif 2=Bitti"
         int CurrentQuestionIndex
+        datetime QuestionStartedAt "Hafta 9: soru süresi"
         datetime StartedAt
         datetime EndedAt
         datetime CreatedAt
@@ -84,6 +87,14 @@ erDiagram
         datetime AnsweredAt
         datetime CreatedAt
     }
+    POWER_CARD_USES {
+        int Id PK
+        int ParticipantId FK
+        int QuestionId FK
+        int CardType "1=2x 2=50:50 3=+10sn"
+        datetime UsedAt
+        datetime CreatedAt
+    }
 ```
 
 ## Varlıklar (Entity)
@@ -97,6 +108,7 @@ erDiagram
 | Oturum | `QuizSessions` | Quizin sınıfta canlı oynatılması (katılım kodu ile) |
 | Katılımcı | `Participants` | Oturuma katılan kişi (takma ad, toplam puan) |
 | Cevap | `ParticipantAnswers` | Katılımcının bir soruya verdiği cevap |
+| Güç kartı (Hafta 11) | `PowerCardUses` | Katılımcının hangi soruda hangi kartı kullandığı; UNIQUE `(ParticipantId, CardType)` ve `(ParticipantId, QuestionId)` |
 
 ## İlişkiler
 
@@ -137,4 +149,4 @@ Her tabloda yapay (surrogate) birincil anahtar `Id` (otomatik artan tamsayı) ku
 - **1NF:** Her hücrede tek (atomik) değer var. Şıklar bir sütunda virgülle ("A,B,C,D") tutulmadı; her şık `AnswerOptions` tablosunda ayrı satır.
 - **2NF:** Tüm tablolarda tek sütunlu PK (`Id`) olduğu için kısmi bağımlılık oluşmaz; her sütun anahtarın tamamına bağlı.
 - **3NF:** Geçişli bağımlılık yok. Örneğin cevap tablosunda öğretmen adı ya da quiz başlığı tekrar yazılmıyor; bunlar FK zinciri üzerinden (`Cevap → Soru → Quiz → Öğretmen`) bulunuyor.
-- **Bilinçli tek istisna:** `Participants.TotalScore` aslında `ParticipantAnswers.PointsAwarded` toplamından hesaplanabilir. Canlı lider tablosunda her saniye toplama sorgusu çalıştırmamak için bilinçli olarak saklanıyor (performans için kontrollü denormalizasyon). Hafta 11'de puan, cevapla birlikte aynı işlem (transaction) içinde güncellenecek.
+- **Bilinçli tek istisna:** `Participants.TotalScore` aslında `ParticipantAnswers.PointsAwarded` toplamından hesaplanabilir. Canlı lider tablosunda her saniye toplama sorgusu çalıştırmamak için bilinçli olarak saklanıyor (performans için kontrollü denormalizasyon). Hafta 11'de puan, cevapla birlikte aynı `SaveChanges` (tek işlem/transaction) içinde güncelleniyor.

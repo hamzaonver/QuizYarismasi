@@ -509,3 +509,7 @@ scripts/tunel-*.txt
 # Hafta 13 test sonucu (yerel)
 scripts/birim-testleri-sonuc.txt
 tests/TestResults/
+
+# Hafta 14: yayin paketi (scripts/yayin-paketi.bat ciktisi)
+yayin/
+scripts/temiz-kurulum-sonuc.txt

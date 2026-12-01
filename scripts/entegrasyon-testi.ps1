@@ -8,6 +8,7 @@
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
 #        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
+#        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik
 #        (Hafta 13: birim testleri ayrı: scripts\birim-testleri.bat)
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
@@ -262,7 +263,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.13\.0") "Sayfanın altında sürüm numarası görünüyor (v0.13.0)"
+        Kontrol ($ana.Content -match "v0\.14\.0") "Sayfanın altında sürüm numarası görünüyor (v0.14.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -434,7 +435,7 @@ try {
         Kontrol ($oyunA.Content -match "hız bonusu" -and $oyunA.Content -match "2x kartıyla") "Öğrenci puanının dökümünü görüyor (doğru cevap + hız bonusu, 2x)"
         $oyunB = Sayfa "/Student/Play/$s11" $ogrenciB
         $elli = Gonder "/Student/UsePowerCard/$s11" @{ cardType = 2; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
-        $elenen = @([regex]::Matches($elli.Content, 'value="(\d)"\s+class="[^"]*eliminated') | ForEach-Object { $_.Groups[1].Value })
+        $elenen = @([regex]::Matches($elli.Content, 'value="(\d)"[^>]*?class="[^"]*eliminated') | ForEach-Object { $_.Groups[1].Value })
         Kontrol ($elenen.Count -eq 2 -and $elenen -notcontains "1") "50:50: iki yanlış şık elendi, doğru şık duruyor"
         $elenmis = Gonder "/Student/Answer/$s11" @{ optionIndex = $elenen[0]; __RequestVerificationToken = (Anahtar $elli.Content) } $ogrenciB
         Kontrol ($elenmis.Content -match "50:50 kartıyla elendi") "Elenen şık seçilemiyor"
@@ -481,6 +482,17 @@ try {
         Kontrol ($sonA.Content -match "3 sorudan" -and $sonA.Content -match "tanesini bildin") "Öğrenci oturum sonunda kendi özetini görüyor"
         $demoRapor = Sayfa "/Session/Report/1" $ogretmen
         Kontrol ($demoRapor.Content -match "Kısa yorum") "Örnek (DEMO01) oturumun raporu açılıyor"
+
+        # -------------------------------------------------------
+        Baslik "12) Hafta 14 - Dağıtım hazırlığı ve erişilebilirlik"
+        $saglik = Invoke-WebRequest "$url/saglik" -UseBasicParsing
+        Kontrol ($saglik.StatusCode -eq 200 -and $saglik.Content -match "Healthy") "Sağlık kontrolü (/saglik) 'Healthy' dönüyor"
+        Kontrol ($saglik.Headers["X-Content-Type-Options"] -eq "nosniff" -and $saglik.Headers["X-Frame-Options"] -eq "DENY") "Güvenlik başlıkları ekleniyor (nosniff, X-Frame-Options)"
+        $anaSayfa = Cevap (Invoke-WebRequest "$url/" -UseBasicParsing)
+        Kontrol ($anaSayfa.Content -match 'class="skip-link"' -and $anaSayfa.Content -match 'id="icerik"') "'İçeriğe geç' bağlantısı var (klavye kullanıcıları için)"
+        Kontrol ($anaSayfa.Content -notmatch "fonts.googleapis.com" -and $anaSayfa.Content -match "lib/nunito/nunito.css") "Yazı tipi kendi sunucumuzdan geliyor (internetsiz çalışır, üçüncü tarafa istek yok)"
+        $font = Invoke-WebRequest "$url/lib/nunito/nunito-latin-ext-700-normal.woff2" -UseBasicParsing
+        Kontrol ($font.StatusCode -eq 200) "Türkçe harfli yazı tipi dosyası sunuluyor"
     }
 }
 catch {

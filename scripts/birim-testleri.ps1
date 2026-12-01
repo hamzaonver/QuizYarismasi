@@ -15,6 +15,10 @@ $proje = Join-Path $root "tests\QuizArena.Tests\QuizArena.Tests.csproj"
 function Yaz-Kapsam($m) { Write-Host $m; Add-Content -Path $log -Value $m -Encoding UTF8 }
 
 Set-Content -Path $log -Value "QuizArena birim ve entegrasyon testleri - $(Get-Date)" -Encoding UTF8
+# dotnet test çıktısı UTF-8; Windows konsolu varsayılan olarak başka kod sayfası kullandığı için
+# Türkçe harfler bozuk görünüyordu ("BaÅŸarÄ±lÄ±"). Çıktıyı UTF-8 olarak okumasını söylüyorum.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 Write-Host "Testler çalışıyor (ilk seferde paketler indirildiği için 1-2 dakika sürebilir)..."
 
 # --logger: her testin adını ve sonucunu yazdır

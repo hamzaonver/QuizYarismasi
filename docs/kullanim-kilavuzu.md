@@ -1,0 +1,68 @@
+# Kullanım Kılavuzu — QuizArena
+
+Öğretmen ve öğrenci için adım adım kullanım. Kurulum için [README](../README.md).
+
+## Öğretmen
+
+### 1. Hesap
+**Kayıt ol** → rol: *Öğretmen* → okulun verdiği **davet kodunu** gir. (Demo: `ogretmen@quizarena.test` / `Ogretmen123!`)
+
+### 2. Quiz hazırla
+1. **Yeni Quiz** → başlık, açıklama, varsayılan süre (5–300 sn) → Kaydet.
+2. Soru ekle: **+ Soru ekle** → soru metni, süre, puan, 2–6 şık, **bir** doğru şık.
+   - Ya da **🤖 AI ile soru üret** → konu, sınıf, zorluk, soru sayısı → **Soruları üret** → önizlemeyi oku, istemediklerinin işaretini kaldır → **Seçilenleri quize ekle**.
+3. Soruların sırasını ↑ ↓ ile değiştir, gerekirse düzenle.
+4. **Yayınla**. (Yayında olmayan quizle oturum açılmaz.)
+
+![Quiz detayı](ekran-goruntuleri/02-quiz-detay.png)
+
+### 3. Canlı oturum
+1. Quiz sayfasında **▶ Canlı oturum başlat** → ekranda 6 haneli **katılım kodu** çıkar. Ekranı projeksiyona yansıt.
+2. Öğrenciler katıldıkça isimleri ekranda belirir.
+3. **Oturumu başlat** → herkesin ekranında ilk soru açılır, geri sayım başlar.
+4. "3/20 cevapladı" sayacını izle. Süre bitince ya da herkes cevaplayınca soru **kapanır**: doğru şık ve hangi şıkkı kaç kişinin seçtiği görünür, lider tablosu güncellenir.
+5. **Sonraki soru →** … son soruda **Son soru · Oturumu bitir**. (İstersen **Oturumu erken bitir**.)
+6. Kürsüde ilk 3 görünür → **📊 Sonuç raporunu aç**.
+
+![Öğretmen canlı ekranı](ekran-goruntuleri/06-ogretmen-canli-ekran.png)
+
+> Rozet **● Canlı** (yeşil) ise ekran anlık güncellenir. **Yeniden bağlanıyor** (sarı) çıkarsa bekle; **Yedek mod** çıkarsa site yine çalışır, sadece 3 sn gecikmeli.
+
+### 4. Sonuç raporu
+**Oturumlarım** → biten oturumun yanında **📊 Rapor**:
+- Özet kutucukları: sınıf başarısı, ortalama puan, cevaplanma, en zor soru
+- **Kısa yorum**: hangi konu tekrar edilmeli, kimin desteğe ihtiyacı var
+- Grafikler: soru başına doğru/yanlış/boş, başarı dağılımı
+- Soru tablosu: soruya tıkla → şıkların dağılımı; "En çok seçilen yanlış" sınıfın neyi karıştırdığını gösterir
+- **⬇ CSV** (Excel), **🖨 Yazdır / PDF**
+
+![Sonuç raporu](ekran-goruntuleri/09-sonuc-raporu.png)
+
+## Öğrenci
+
+1. **Kayıt ol** (rol: Öğrenci) ya da giriş yap. (Demo: `ogrenci1@quizarena.test` / `Ogrenci123!`)
+2. **Panelim** → öğretmenin tahtadaki **katılım kodunu** ve bir **takma ad** yaz → **Katıl**.
+3. Bekleme salonunda öğretmenin başlatmasını bekle.
+4. Soru gelince doğru şıkka **dokun** (bilgisayarda **1–4** ya da **A–D** tuşları da çalışır). Ne kadar hızlı, o kadar çok puan!
+5. **Güç kartları** (her biri oturumda bir kez, cevaptan **önce**):
+   - **2x Puan**: bilirsen puanın ikiye katlanır
+   - **50:50**: iki yanlış şık silinir
+   - **+10 sn**: o soruda 10 saniye fazladan süre
+6. Sonraki soruda önceki sorunun sonucunu görürsün ("🎉 Bildin! +875 puan · 500 doğru cevap + 375 hız bonusu"). Yanlışsa üzülme, doğru cevap da yazar.
+7. Oturum bitince sıranı ve kaç soruyu bildiğini görürsün.
+
+<img src="ekran-goruntuleri/05-ogrenci-soru-mobil.png" width="260" alt="Öğrenci soru ekranı"> <img src="ekran-goruntuleri/07-guc-karti-mobil.png" width="260" alt="50:50 kartı">
+
+## Puan nasıl hesaplanır?
+
+Doğru cevap sorunun puanının **yarısını** garanti eder, diğer yarısı **hız bonusu**dur. 1000 puanlık 20 saniyelik soruyu 5. saniyede bilen 875 alır. Yanlış ya da boş: 0 (eksi puan yok).
+
+## Sık sorulanlar
+
+| Soru | Cevap |
+|---|---|
+| Kod kabul edilmiyor | Büyük/küçük harf fark etmez; oturum başladıysa ya da bittiyse katılınamaz |
+| "Bu takma ad alındı" | Başka bir ad seç (aynı oturumda iki kişi aynı adı kullanamaz) |
+| Sayfa donmuş gibi | Sağ üstteki rozete bak; sayfayı yenilemek her zaman güvenli, cevabın kaybolmaz |
+| "Biraz yavaş!" sayfası | Çok hızlı tıklandı; birkaç saniye bekleyip tekrar dene |
+| AI sayfasında "Demo modu" yazıyor | Yapay zekâ anahtarı tanımlı değil; örnek sorular üretilir (README → AI anahtarı) |

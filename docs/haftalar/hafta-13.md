@@ -73,7 +73,7 @@ Test kapsamı `birim-testleri.bat` çalışınca proje proje yüzde olarak yazı
 
 - [x] Kritik akışlar test ediliyor → kayıt/giriş, quiz kuralları, oturum akışı, cevap, puan, kart, AI, rapor
 - [x] Testler geçiyor → 94 + 90
-- [x] Bilinen hatalar kayıtlı → [hata-kaydi.md](../hata-kaydi.md) (11 düzeltilen, 5 bilinen kısıt)
+- [x] Bilinen hatalar kayıtlı → [hata-kaydi.md](../hata-kaydi.md) (düzeltilen hatalar + 5 bilinen kısıt)
 
 ---
 

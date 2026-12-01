@@ -1,6 +1,6 @@
 # Mimari — QuizArena
 
-> Hafta 3 teslimi, Hafta 8 (v0.8.0) ile güncellendi. Görsel hâli: [`mimari.png`](mimari.png) (Hafta 3 hâli).
+> Hafta 3 teslimi; Hafta 8 ve Hafta 14 (v0.14.0) ile güncellendi. Görsel hâli: [`mimari.png`](mimari.png). Ayrıntılı teknik belge: [teknik-dokumantasyon.md](teknik-dokumantasyon.md)
 
 ## Teknoloji yığını
 
@@ -13,19 +13,24 @@
 | Veritabanı | SQLite | Kurulum gerektirmez, tek dosya. EF Core sayesinde SQL Server'a geçiş tek satır |
 | Parola özeti | BCrypt.Net-Next | Tuzlu (salt) ve yavaş özetleme; kaba kuvvete dayanıklı |
 | Arayüz | Razor View + Bootstrap 5 | Duyarlı (mobil uyumlu) tasarım |
+| Yapay zekâ (Hafta 10) | Claude API (REST, `HttpClient`) | Konudan soru üretimi; anahtar yoksa demo istemcisi |
+| Test (Hafta 13) | xUnit + bellekte SQLite | Birim ve entegrasyon testleri |
 
 ## Katmanlı mimari (sunum / iş / veri)
 
 ```mermaid
 flowchart TB
     U(["Tarayıcı — Öğretmen / Öğrenci"])
-    WEB["<b>SUNUM · QuizArena.Web</b><br/>Controller'lar · Razor View'lar · ViewModel'ler<br/>Çerez oturumu · Authorize Roles · CSRF"]
-    BUS["<b>İŞ · QuizArena.Business</b><br/>AuthService · QuizService · SessionService<br/>Doğrulama ve iş kuralları · Sahiplik kontrolü<br/>BCrypt parola özeti · DTO'lar"]
+    WEB["<b>SUNUM · QuizArena.Web</b><br/>Controller'lar · Razor View'lar · ViewModel'ler<br/>SignalR QuizHub (WebSocket) · Hız sınırı · Sağlık kontrolü<br/>Çerez oturumu · Authorize Roles · CSRF"]
+    BUS["<b>İŞ · QuizArena.Business</b><br/>AuthService · QuizService · SessionService · AiQuestionService<br/>Scoring (puan, lider tablosu) · Analysis (rapor, CSV)<br/>Doğrulama ve iş kuralları · Sahiplik kontrolü · DTO'lar"]
+    AI(["Claude API<br/>(isteğe bağlı)"])
     DAT["<b>VERİ · QuizArena.Data</b><br/>Repository'ler · QuizArenaDbContext (EF Core)<br/>İlişki / indeks / CHECK ayarları · Migrations · Seed"]
     DB[("SQLite<br/>quizarena.db")]
-    ENT[["<b>QuizArena.Entities</b><br/>User · Quiz · Question · AnswerOption<br/>QuizSession · Participant · ParticipantAnswer"]]
+    ENT[["<b>QuizArena.Entities</b><br/>User · Quiz · Question · AnswerOption<br/>QuizSession · Participant · ParticipantAnswer · PowerCardUse"]]
 
     U -->|"HTTP istek / HTML yanıt"| WEB
+    U <-->|"WebSocket olayları"| WEB
+    BUS -->|"HTTPS (anahtar ortam değişkeninde)"| AI
     WEB -->|"DTO ile çağırır"| BUS
     BUS -->|"Repository arayüzleri"| DAT
     DAT -->|"SQL"| DB
@@ -38,7 +43,7 @@ flowchart TB
     class WEB web
     class BUS bus
     class DAT dat
-    class ENT,DB ent
+    class ENT,DB,AI ent
 ```
 
 **Bağımlılık yönü tek yönlüdür:** Web → Business → Data → Entities. Alt katman üst katmanı tanımaz (Data, Web'den habersizdir). Böylece örneğin arayüzü ileride bir mobil uygulama ile değiştirsek iş kuralları aynen kalır.

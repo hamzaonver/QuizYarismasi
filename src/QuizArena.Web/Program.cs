@@ -12,6 +12,7 @@ using QuizArena.Data;
 using QuizArena.Data.Repositories;
 using QuizArena.Data.Seed;
 using QuizArena.Web.Hubs;
+using QuizArena.Web.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -96,6 +97,10 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
 });
 
+// ---------- Hafta 14: Dağıtım hazırlığı ----------
+// Sağlık kontrolü: /saglik adresi "Healthy" ya da "Unhealthy" döner (izleme araçları için)
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("veritabani");
+
 var app = builder.Build();
 
 app.Logger.LogInformation(aiSettings.HasApiKey
@@ -123,6 +128,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>(); // Hafta 14: güvenlik başlıkları
 app.UseStatusCodePagesWithReExecute("/Home/StatusCodePage", "?code={0}"); // 404 için özel sayfa
 app.UseHttpsRedirection();
 app.UseResponseCompression(); // Hafta 8
@@ -144,5 +150,8 @@ app.MapControllerRoute(
 
 // Hafta 9: Tarayıcılar bu adrese WebSocket ile bağlanır
 app.MapHub<QuizHub>("/hubs/quiz");
+
+// Hafta 14: Sağlık kontrolü (giriş gerektirmez, bilgi sızdırmaz: sadece Healthy/Unhealthy yazar)
+app.MapHealthChecks("/saglik");
 
 app.Run();

@@ -11,6 +11,20 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.14.0] — 01.12.2026 · Hafta 14 · Dokümantasyon, arayüz iyileştirme, dağıtım hazırlığı
+
+### Eklendi
+- **Dokümantasyon:** README baştan yazıldı (ekran görüntüleri, hızlı başlangıç, ortam değişkenleri); `teknik-dokumantasyon.md` (modüller, HTTP ve SignalR uç noktaları, iş kuralları), `kullanim-kilavuzu.md`, `dagitim.md`. Mimari ve ER diyagramları güncellendi, `migration.sql` yeniden üretildi.
+- **Erişilebilirlik:** klavyeyle cevap (1–4 / A–D), "İçeriğe geç" bağlantısı, `aria-label`/`aria-live`, odak çerçevesi, `prefers-reduced-motion`.
+- **Dağıtım:** `scripts/yayin-paketi.bat` (Release + `BASLAT.bat`), `/saglik` sağlık kontrolü, güvenlik başlıkları (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), `scripts/temiz-kurulum-testi.bat`.
+- Entegrasyon testine Hafta 14 bölümü (toplam 95 kontrol).
+
+### Değişti
+- Nunito yazı tipi Google Fonts yerine kendi sunucumuzdan (`wwwroot/lib/nunito`, SIL OFL): internetsiz çalışır, öğrenci IP'si üçüncü tarafa gitmez.
+
+### Düzeltildi
+- `birim-testleri.bat` sonucunda Türkçe harfler bozuk çıkıyordu (konsol kodlaması UTF-8 yapıldı).
+
 ## [0.13.0] — 01.12.2026 · Hafta 13 · Test ve hata ayıklama
 
 ### Eklendi

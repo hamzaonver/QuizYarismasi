@@ -10,7 +10,7 @@
         <div class="d-flex gap-2 align-items-center">
             @if (Model.Status != SessionStatus.Finished)
             {
-                <span class="badge bg-secondary live-status" id="live-status">Bağlanıyor…</span>
+                <span class="badge bg-secondary live-status" id="live-status" role="status" aria-live="polite">Bağlanıyor…</span>
             }
             <partial name="_SessionStatusBadge" model="Model.Status" />
         </div>
@@ -102,15 +102,25 @@
                     {
                         bool mine = Model.MyAnswerIndex == i;
                         bool eliminated = Model.HiddenOptionIndexes.Contains(i); // 50:50 ile elendi
-                        <button type="submit" name="optionIndex" value="@i"
+                        <button type="submit" name="optionIndex" value="@i" data-key="@(i + 1)"
                                 class="option-item option-button opt-@(i + 1) @(mine ? "selected" : "") @(answered && !mine ? "dimmed" : "") @(eliminated ? "eliminated" : "")"
+                                aria-label="@letters[i] şıkkı: @q.Options[i]@(eliminated ? " (elendi)" : "")@(mine ? " (seçtiğin)" : "")"
                                 disabled="@(!canAnswer || eliminated)">
                             <span class="opt-letter">@letters[i]</span>
                             <span>@q.Options[i]</span>
+                            @if (canAnswer && !eliminated)
+                            {
+                                <span class="option-key" aria-hidden="true">@(i + 1)</span>
+                            }
                         </button>
                     }
                 </div>
             </form>
+            @if (canAnswer)
+            {
+                @* Hafta 14: klavyeyle de cevap verilebilir *@
+                <p class="key-hint text-center mt-2 mb-0">İpucu: klavyede <strong>1-@q.Options.Count</strong> ya da <strong>A-@letters[q.Options.Count - 1]</strong> tuşlarıyla da cevap verebilirsin.</p>
+            }
 
             @if (answered)
             {
@@ -118,7 +128,7 @@
             }
             else
             {
-                <p class="text-center fw-bold mt-3 mb-0 @(canAnswer ? "d-none" : "")" id="time-up">⏰ Süre doldu! Sonraki soruyu bekle.</p>
+                <p class="text-center fw-bold mt-3 mb-0 @(canAnswer ? "d-none" : "")" id="time-up" role="status">⏰ Süre doldu! Sonraki soruyu bekle.</p>
             }
         </div>
 
@@ -196,6 +206,9 @@
                     setTimeout(function () { refreshLeaderboard(leaderboardUrl, '@Model.MyNickname'); }, 1500);
                 }
             });
+
+            // Hafta 14: 1-6 ya da A-F tuşlarıyla cevap verme
+            enableAnswerKeys("answer-form");
 
             // Çift tıklamada iki kez gönderilmesin
             const form = document.getElementById("answer-form");

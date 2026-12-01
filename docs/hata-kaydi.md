@@ -17,6 +17,8 @@ Projede bulduğum hatalar, nasıl bulduğum ve nasıl düzelttiğim. Her düzelt
 | 9 | 11 | +10 sn kartı kullanan öğrenci varken öğretmen ekranı doğru cevabı erken gösteriyordu | İş kuralı incelemesi | Soru kapanma süresi ek süre kadar uzatıldı | `PowerCardTests.EkSureKarti_GecCevabiKabulEttirir` |
 | 10 | 11 | Entegrasyon testi PowerShell 7'de yarıda kalıyordu (302 hatası) | Test hata verdi, hata kaydına satır bilgisi ekleyip izledim | `-MaximumRedirection 0` oturuma kaydediliyordu; kaldırıldı | Entegrasyon testi |
 | 11 | 13 | **Türkçe büyük/küçük harf hatası:** "HEPSİ" yasaklı şıklarda yakalanmıyor, "IŞIK" ile "ışık" farklı şık / farklı takma ad sayılıyordu | **Birim testi** (aşağıda adım adım) | `TextHelper.Normalize` (Türkçe kurallarıyla küçük harf) her yerde kullanılıyor | `AiOutputValidatorTests`, `QuizValidatorTests`, `SessionFlowTests.AyniTakmaAd_TurkceHarflerle` |
+| 12 | 13 | Test sonucu dosyasında Türkçe harfler bozuk çıkıyordu ("BaÅŸarÄ±lÄ±") ve bu yüzden geçen testlerin çoğu dosyaya yazılmıyordu | Testleri kendi bilgisayarımda çalıştırınca sonuç dosyasını okudum | `dotnet test` çıktısı UTF-8; betikte `[Console]::OutputEncoding = UTF8` eklendi | `birim-testleri.bat` |
+| 13 | 14 | Klavye kısayolu için butona `data-key` eklenince entegrasyon testindeki 50:50 kontrolü kırıldı (test, özelliklerin sırasına bağlıydı) | Entegrasyon testi | Testteki desen özelliklerin arasına başka özellik gelebilecek şekilde düzeltildi | Entegrasyon testi "10) Hafta 11" |
 
 ## Hata ayıklama raporu — Hata 11 (adım adım)
 
@@ -25,7 +27,7 @@ Projede bulduğum hatalar, nasıl bulduğum ve nasıl düzelttiğim. Her düzelt
 3. **Daraltma:** Kodda karşılaştırmadan önce `ToLowerInvariant()` çağrıldığını gördüm. Küçük bir deneme programı yazdım: `"HEPSİ".ToLowerInvariant()` sonucu `"hepsİ"` çıktı, yani büyük **İ** harfi hiç küçülmedi (karakter kodu hâlâ U+0130). `"IŞIK".ToLowerInvariant()` ise `"işik"` oldu (I → i, ama Türkçede ı olmalı). Bu yüzden listedeki `"hepsi"` ile eşleşmiyordu, "IŞIK" ile "ışık" da farklı çıkıyordu.
 4. **Kök neden:** .NET'te `ToLowerInvariant()` Türkçe harf kurallarını bilmiyor (İ'yi küçültmüyor, I'yı i yapıyor). `QuizValidator`'daki `ToLower()` ise bilgisayarın diline bağlıydı: Türkçe Windows'ta doğru, İngilizce Windows'ta ya da sunucuda yanlış çalışıyordu. Yani hata, kodun çalıştığı bilgisayara göre değişiyordu (en sinsi türden).
 5. **Düzeltme:** `Business/Common/TextHelper.cs` → `Normalize()` metodu her zaman `tr-TR` kültürüyle küçük harfe çeviriyor. Dört yerde (AI doğrulama, AI tekrar kontrolü, soru doğrulama, takma ad) bu metot kullanılıyor. E-posta karşılaştırması bilerek `Invariant` kaldı (e-postalar İngilizce harf).
-6. **Doğrulama:** Kırmızı 4 test yeşile döndü, diğer 90 test de geçti (regresyon yok). Entegrasyon testi de 90/90.
+6. **Doğrulama:** Kırmızı 4 test yeşile döndü, diğer 90 test de geçti (regresyon yok). Uçtan uca entegrasyon testi de o gün 90/90 geçti.
 
 ## Bilinen hatalar ve kısıtlar (açık)
 

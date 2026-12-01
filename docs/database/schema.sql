@@ -5,7 +5,8 @@
 --  NOT: Uygulama bu şemayı EF Core migration'ı ile kendisi oluşturur
 --  (src/QuizArena.Data/Migrations). Bu dosya, migration'ın ürettiği şemanın
 --  okunabilir/elle yazılmış eşdeğeridir; ders sunumunda DDL'i anlatmak için.
---  EF'nin ürettiği birebir betik: docs/database/migration.sql (ilk-kurulum betiği üretir)
+--  EF'nin ürettiği birebir ve GÜNCEL betik: docs/database/migration.sql
+--  (Hafta 9: QuizSessions.QuestionStartedAt, Hafta 11: PowerCardUses tablosu orada.)
 -- =====================================================================
 
 PRAGMA foreign_keys = ON;  -- SQLite'ta yabancı anahtar kontrolü varsayılan kapalıdır (EF Core otomatik açar)

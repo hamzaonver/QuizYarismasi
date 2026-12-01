@@ -251,3 +251,29 @@ function renderLeaderboard(rows, myNickname) {
         list.appendChild(li);
     });
 }
+
+// ===== Hafta 14: Klavyeyle cevap verme (erişilebilirlik ve hız) =====
+// 1, 2, 3 ... ya da A, B, C ... tuşuna basınca o şıkkın butonuna basılmış gibi olur.
+function enableAnswerKeys(formId) {
+    const form = document.getElementById(formId);
+    if (!form) return;
+
+    document.addEventListener("keydown", function (e) {
+        // Bir kutuya yazı yazılıyorsa ya da Ctrl/Alt basılıysa karışma
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        const tag = (e.target.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+        let index = -1;
+        if (e.key >= "1" && e.key <= "6") index = parseInt(e.key, 10) - 1;
+        const letter = (e.key || "").toUpperCase();
+        if ("ABCDEF".includes(letter) && letter.length === 1) index = "ABCDEF".indexOf(letter);
+        if (index < 0) return;
+
+        const button = form.querySelector('button[data-key="' + (index + 1) + '"]');
+        if (button && !button.disabled) {
+            e.preventDefault();
+            button.click();
+        }
+    });
+}

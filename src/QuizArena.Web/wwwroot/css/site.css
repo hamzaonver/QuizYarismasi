@@ -250,3 +250,21 @@ details summary { cursor: pointer; }
     body { background: #fff !important; }
     .seg-correct, .seg-wrong, .seg-blank, .hist-bar, .swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ===== Hafta 14: Erişilebilirlik ve kullanılabilirlik ===== */
+/* "İçeriğe geç" bağlantısı: sadece klavyeyle Tab'a basınca görünür */
+.skip-link { position: absolute; left: -9999px; top: .5rem; z-index: 2000; background: #fff; color: #0b0b0b; padding: .5rem 1rem; border-radius: 8px; font-weight: 700; }
+.skip-link:focus { left: .5rem; }
+/* Klavyeyle gezerken nerede olduğun belli olsun */
+a:focus-visible, button:focus-visible, .option-button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid var(--qa-accent, #f59e0b); outline-offset: 2px;
+}
+main:focus { outline: none; }
+/* Ekran okuyucu için görünmez metin */
+.visually-hidden-text { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.key-hint { font-size: .8rem; color: #475569; }
+.option-key { display: inline-block; min-width: 1.4rem; text-align: center; border: 1px solid rgba(255,255,255,.6); border-radius: 4px; font-size: .75rem; margin-left: auto; opacity: .85; }
+/* Hareket hassasiyeti olanlar için animasyonları kapat */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

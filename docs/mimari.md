@@ -1,6 +1,6 @@
 # Mimari — QuizArena
 
-> Hafta 3 teslimi; Hafta 8 ve Hafta 14 (v0.14.0) ile güncellendi. Görsel hâli: [`mimari.png`](mimari.png). Ayrıntılı teknik belge: [teknik-dokumantasyon.md](teknik-dokumantasyon.md)
+> Hafta 3 teslimi; Hafta 8 ve Hafta 14 ile güncellendi; final sürüm v1.0.0. Görsel hâli: [`mimari.png`](mimari.png). Ayrıntılı teknik belge: [teknik-dokumantasyon.md](teknik-dokumantasyon.md)
 
 ## Teknoloji yığını
 

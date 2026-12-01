@@ -1,7 +1,7 @@
 # QuizArena — Sınıf İçi Oyunlaştırılmış Quiz Yarışması
 
 > Bilgisayar Uygulamaları I · Proje P60 · Bingöl Üniversitesi Bilgisayar Programcılığı
-> Hazırlayan: **Hamza Önver** (251161043) · Güncel sürüm: **v0.14.0** · [Sürüm geçmişi](CHANGELOG.md)
+> Hazırlayan: **Hamza Önver** (251161043) · Güncel sürüm: **v1.0.0 (final)** · [Sürüm geçmişi](CHANGELOG.md)
 
 Öğretmenin quiz hazırlayıp (isterse yapay zekâ yardımıyla) sınıfta canlı yarışma başlattığı, öğrencilerin telefonlarından 6 haneli kodla katılıp süreye karşı yarıştığı web uygulaması. Amaç: çocukları **yarışarak öğrenmeye teşvik etmek**. Yanlışa eksi puan yok, her cevaptan sonra cesaretlendirici bir geri bildirim var.
 
@@ -79,7 +79,7 @@ Yapay zekâ anahtarı tanımlamak (Windows): `setx QUIZARENA_AI_API_KEY "sk-ant-
 | Test | Ne yapar | Çalıştırma |
 |---|---|---|
 | **Birim + entegrasyon** (xUnit) | 65 birim testi (puan, lider tablosu, AI doğrulama, kurallar, rapor) + 29 entegrasyon testi (servis + bellekte SQLite). Test kapsamını da yazar | `dotnet test` · `scripts\birim-testleri.bat` |
-| **Uçtan uca** | Siteyi açıp kayıt → quiz → oturum → cevap → AI → puan → rapor akışını dener; **95 kontrol**. Geçici veritabanı kullanır | `scripts\entegrasyon-testi.bat` |
+| **Uçtan uca** | Siteyi açıp kayıt → quiz → oturum → cevap → AI → puan → rapor akışını dener; **99 kontrol**. Geçici veritabanı kullanır | `scripts\entegrasyon-testi.bat` |
 | **Temiz kurulum** | Projeyi boş bir klasöre kopyalayıp bu README'deki adımları uygular (restore, build, test, çalıştır) | `scripts\temiz-kurulum-testi.bat` |
 
 Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır. Test raporu ve hata kaydı: [hafta-13.md](docs/haftalar/hafta-13.md) · [hata-kaydi.md](docs/hata-kaydi.md)
@@ -116,6 +116,7 @@ Bağımlılık yönü: **Web → Business → Data → Entities**.
 | [Kullanım kılavuzu](docs/kullanim-kilavuzu.md) | Öğretmen ve öğrenci için adım adım |
 | [Dağıtım rehberi](docs/dagitim.md) | Yayın paketi, sunucu, kontrol listesi, olası sorunlar |
 | [Güvenlik notu](docs/guvenlik-notu.md) · [Hata kaydı](docs/hata-kaydi.md) | Tehditler ve önlemler · düzeltilen ve bilinen hatalar |
+| [Savunma senaryosu](docs/savunma/savunma-senaryosu.md) · [Jüri soruları](docs/savunma/juri-sorulari.md) | Final demo akışı, B planları, olası sorular ve kısa cevaplar |
 | [Haftalık notlar](docs/haftalar/) | Her haftanın yapılanları ve sözlü sınav cevapları |
 | [Rapor ve AI günlüğü](docs/rapor-ve-ai-gunlugu/) | Haftalık ilerleme raporları (Şablon 9) ve yapay zekâ kullanım günlükleri (Şablon 8) |
 
@@ -139,7 +140,7 @@ C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · ASP.NET
 | 12 | Sonuç analizi ve rapor | ✅ [notlar](docs/haftalar/hafta-12.md) |
 | 13 | Test ve hata ayıklama | ✅ [notlar](docs/haftalar/hafta-13.md) |
 | 14 | Dokümantasyon, arayüz iyileştirme, dağıtım hazırlığı | ✅ [notlar](docs/haftalar/hafta-14.md) |
-| 15 | Final sürüm ve savunma | ⏳ |
+| 15 | Final sürüm (v1.0.0) ve savunma | ✅ [notlar](docs/haftalar/hafta-15.md) · [savunma](docs/savunma/) |
 
 ## Yapay zekâ kullanımı
 

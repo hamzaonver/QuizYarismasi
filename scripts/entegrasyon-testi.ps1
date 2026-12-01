@@ -8,7 +8,7 @@
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
 #        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
-#        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik
+#        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik -> Hafta 15 final sürüm (v1.0.0)
 #        (Hafta 13: birim testleri ayrı: scripts\birim-testleri.bat)
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
@@ -263,7 +263,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.14\.0") "Sayfanın altında sürüm numarası görünüyor (v0.14.0)"
+        Kontrol ($ana.Content -match "v1\.0\.0") "Sayfanın altında final sürüm numarası görünüyor (v1.0.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -493,6 +493,25 @@ try {
         Kontrol ($anaSayfa.Content -notmatch "fonts.googleapis.com" -and $anaSayfa.Content -match "lib/nunito/nunito.css") "Yazı tipi kendi sunucumuzdan geliyor (internetsiz çalışır, üçüncü tarafa istek yok)"
         $font = Invoke-WebRequest "$url/lib/nunito/nunito-latin-ext-700-normal.woff2" -UseBasicParsing
         Kontrol ($font.StatusCode -eq 200) "Türkçe harfli yazı tipi dosyası sunuluyor"
+
+        # -------------------------------------------------------
+        Baslik "13) Hafta 15 - Final: bütün ekranlar birlikte"
+        # Her rolün bütün ana sayfaları açılıyor mu, hepsinde final sürüm yazıyor mu?
+        $sayfalar = @(
+            @{ Ad = "Ziyaretçi"; Oturum = (YeniOturum); Adresler = @("/", "/Account/Login", "/Account/Register") },
+            @{ Ad = "Öğretmen";  Oturum = $ogretmen;    Adresler = @("/Quiz", "/Quiz/Create", "/Session", "/Session/Report/1") },
+            @{ Ad = "Öğrenci";   Oturum = $ogrenciA;    Adresler = @("/", "/Student") }
+        )
+        foreach ($grup in $sayfalar) {
+            $sorunlu = @()
+            foreach ($a in $grup.Adresler) {
+                $c = Sayfa $a $grup.Oturum
+                if ($c.StatusCode -ne 200 -or $c.Content -notmatch "v1\.0\.0") { $sorunlu += "$a ($($c.StatusCode))" }
+            }
+            Kontrol ($sorunlu.Count -eq 0) "$($grup.Ad): $($grup.Adresler.Count) ana sayfanın hepsi açılıyor ve v1.0.0 gösteriyor $($sorunlu -join ', ')"
+        }
+        $yok = Sayfa "/boyle-bir-sayfa-yok" (YeniOturum)
+        Kontrol ($yok.StatusCode -eq 404) "Olmayan adres düzgün 404 sayfasına gidiyor"
     }
 }
 catch {

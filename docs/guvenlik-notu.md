@@ -1,4 +1,4 @@
-# Kısa Güvenlik Notu — QuizArena (Hafta 5, Hafta 9-11'de güncellendi)
+# Kısa Güvenlik Notu — QuizArena (Hafta 5, Hafta 9-14'te güncellendi; final v1.0.0)
 
 ## Alınan önlemler
 
@@ -21,6 +21,9 @@
 | **Hafta 10** · API anahtarının sızması | Anahtar sadece `QUIZARENA_AI_API_KEY` ortam değişkeninde; kodda, `appsettings*.json`'da ve GitHub'da yok. Entegrasyon testi anahtarı geçici olarak gizler | `Program.cs`, `AiSettings.cs` |
 | **Hafta 10** · İstem enjeksiyonu (prompt injection) / hatalı AI çıktısı | Konu en fazla 100 karakter, satır sonları siliniyor; AI çıktısı JSON olarak ayrıştırılıp 10 kurala göre doğrulanıyor; öğretmen onaylamadan quize eklenmiyor; modele öğrenci bilgisi gönderilmiyor (sadece konu) | `AiPromptBuilder`, `AiOutputValidator`, `AiController` |
 | **Hafta 11** · Güç kartı hilesi | Kart türü sunucuda kontrol; her kart bir kez ve bir soruda tek kart (servis + UNIQUE indeks + CHECK); cevaptan sonra kart yok; 50:50 ile elenen şık sunucuda da reddediliyor | `UsePowerCardAsync`, `PowerCardUses` tablosu |
+| **Hafta 12** · Raporun başkasına görünmesi / CSV enjeksiyonu | Rapor ve CSV sadece oturumun öğretmenine (değilse 404); CSV'de `=`, `+`, `-`, `@` ile başlayan hücreler Excel formülü sayılmasın diye başına `'` ekleniyor | `SessionService.GetReportAsync`, `ReportCsvExporter.Escape` |
+| **Hafta 14** · Tıklama hırsızlığı (clickjacking), tür tahmini, bilgi sızıntısı | Güvenlik başlıkları: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; Production'da HSTS ve genel hata sayfası, demo bilgileri gizli | `Infrastructure/SecurityHeadersMiddleware.cs`, `Program.cs` |
+| **Hafta 14** · Üçüncü tarafa veri gitmesi (KVKK) | Yazı tipi Google Fonts yerine kendi sunucumuzda: öğrencinin IP adresi dışarıya gitmiyor | `wwwroot/lib/nunito/` |
 
 ## Bilinen sınırlamalar / sonraki adımlar
 

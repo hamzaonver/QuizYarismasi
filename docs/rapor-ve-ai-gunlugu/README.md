@@ -13,6 +13,10 @@ Dersin yönergesine göre her hafta **ilerleme raporu** ve **AI kullanım günl�
 | 9 | Harici API Entegrasyonu: Gerçek Zamanlı İletişim (WebSocket) | [hafta-09/](hafta-09/) |
 | 10 | Yapay Zekâ Bileşeni: Otomatik Soru Üretimi | [hafta-10/](hafta-10/) |
 | 11 | İleri Modül: Puan ve Lider Tablosu | [hafta-11/](hafta-11/) |
+| 12 | Analiz ve Raporlama: Oturum Sonuç Analizi | [hafta-12/](hafta-12/) |
+| 13 | Test, Kalite ve Hata Ayıklama | [hafta-13/](hafta-13/) |
+| 14 | Dokümantasyon, Arayüz İyileştirme ve Dağıtım Hazırlığı | [hafta-14/](hafta-14/) |
+| 15 | Final Entegrasyon ve Savunma Hazırlığı | [hafta-15/](hafta-15/) |
 
 Her klasörde: `Hafta-XX-Ilerleme-Raporu.docx`, `Hafta-XX-AI-Kullanim-Gunlugu.docx` (yazdırmak için) ve aynılarının `.md` sürümleri (GitHub'da okumak için).
 

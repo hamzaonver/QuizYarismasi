@@ -13,3 +13,7 @@ Günlük ve ilerleme raporları **hafta hafta** [rapor-ve-ai-gunlugu/](rapor-ve-
 | 9 | [hafta-09](rapor-ve-ai-gunlugu/hafta-09/) |
 | 10 | [hafta-10](rapor-ve-ai-gunlugu/hafta-10/) |
 | 11 | [hafta-11](rapor-ve-ai-gunlugu/hafta-11/) |
+| 12 | [hafta-12](rapor-ve-ai-gunlugu/hafta-12/) |
+| 13 | [hafta-13](rapor-ve-ai-gunlugu/hafta-13/) |
+| 14 | [hafta-14](rapor-ve-ai-gunlugu/hafta-14/) |
+| 15 | [hafta-15](rapor-ve-ai-gunlugu/hafta-15/) |

@@ -11,6 +11,19 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [1.0.0] — 01.12.2026 · Hafta 15 · Final sürüm 🎉
+
+Bütün modüller tek sürümde: kullanıcı ve rol, quiz yönetimi, canlı oturum, gerçek zamanlı bağlantı (SignalR + yedek mod), yapay zekâ ile soru önerisi (doğrulama + öğretmen onayı), süre bonuslu puan ve güç kartları, sonuç raporu ve CSV, testler ve dağıtım paketi.
+
+### Eklendi
+- Entegrasyon testine **"13) Final"** bölümü: ziyaretçi, öğretmen ve öğrenci için bütün ana ekranlar + 404 (toplam 99 kontrol).
+- Savunma belgeleri: `docs/savunma/savunma-senaryosu.md` (dakika dakika demo, B planları), `docs/savunma/juri-sorulari.md`.
+- Güvenlik notuna Hafta 12 ve 14 önlemleri.
+
+### Değişti
+- Sürüm `1.0.0`. Ana sayfadaki "Yakında" etiketi kaldırıldı; özellik metinleri final özelliklere göre (AI önerisi, rapor, CSV).
+- README, teknik dokümantasyon ve mimari belgesi final sürüme göre.
+
 ## [0.14.0] — 01.12.2026 · Hafta 14 · Dokümantasyon, arayüz iyileştirme, dağıtım hazırlığı
 
 ### Eklendi

@@ -1,6 +1,6 @@
 # Teknik Dokümantasyon — QuizArena
 
-> Sürüm v0.14.0 (Hafta 14). Kurulum için [README](../README.md), dağıtım için [dagitim.md](dagitim.md), kullanım için [kullanim-kilavuzu.md](kullanim-kilavuzu.md).
+> Final sürüm **v1.0.0** (Hafta 15). Kurulum için [README](../README.md), dağıtım için [dagitim.md](dagitim.md), kullanım için [kullanim-kilavuzu.md](kullanim-kilavuzu.md).
 
 ## 1. Genel bakış
 
@@ -38,7 +38,7 @@ Dört projeli katmanlı mimari. Bağımlılık tek yönlü: **Web → Business �
 | AI soru üretimi (10) | İstem → Claude API → JSON ayrıştırma → doğrulama → öğretmen onayı; anahtar yoksa demo | `AiQuestionService`, `AiPromptBuilder`, `AiOutputValidator`, `AnthropicAiClient`, `DemoAiClient` |
 | Puan ve lider tablosu (11) | Süre bonuslu puan, sıralama, güç kartları (2x, 50:50, +10 sn) | `ScoreCalculator`, `LeaderboardBuilder`, `PowerCardRules` |
 | Sonuç analizi (12) | Toplulaştırma, zorluk, en çok seçilen yanlış, grafikler, CSV | `SessionReportBuilder`, `ReportCsvExporter`, `Views/Session/Report.cshtml` |
-| Test (13) | 65 birim + 29 entegrasyon + 95 kontrollük uçtan uca test | `tests/QuizArena.Tests`, `scripts/*-test*.ps1` |
+| Test (13) | 65 birim + 29 entegrasyon + 99 kontrollük uçtan uca test | `tests/QuizArena.Tests`, `scripts/*-test*.ps1` |
 | Dağıtım (14) | Sağlık kontrolü, güvenlik başlıkları, yayın paketi, temiz kurulum testi | `DatabaseHealthCheck`, `SecurityHeadersMiddleware`, `scripts/yayin-paketi.ps1` |
 
 ## 4. Veri modeli
@@ -163,7 +163,7 @@ ASP.NET Core ayarları önce `appsettings.json`, sonra `appsettings.{Ortam}.json
 |---|---|---|
 | Birim | 65 | `dotnet test` ya da `scripts\birim-testleri.bat` |
 | Entegrasyon (bellekte SQLite) | 29 | aynı |
-| Uçtan uca (site açılır) | 95 kontrol | `scripts\entegrasyon-testi.bat` |
+| Uçtan uca (site açılır) | 99 kontrol | `scripts\entegrasyon-testi.bat` |
 | Temiz kurulum | 8 adım | `scripts\temiz-kurulum-testi.bat` |
 
 Ayrıntı: [haftalar/hafta-13.md](haftalar/hafta-13.md) · Hatalar: [hata-kaydi.md](hata-kaydi.md)

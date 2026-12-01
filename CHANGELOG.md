@@ -11,6 +11,17 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.13.0] — 01.12.2026 · Hafta 13 · Test ve hata ayıklama
+
+### Eklendi
+- **xUnit test projesi** `tests/QuizArena.Tests`: 65 birim testi (puan, lider tablosu, AI doğrulama, soru kuralları, 50:50, rapor, CSV) ve 29 entegrasyon testi (servis + repository + bellekte SQLite, gerçek migration'lar).
+- Sahte AI istemcisi (`FakeAiClient`) ile AI servisinin hata senaryoları.
+- `scripts/birim-testleri.bat`: testleri çalıştırıp sonucu ve test kapsamını (coverlet) dosyaya yazar.
+- `docs/hata-kaydi.md`: düzeltilen 11 hata, adım adım hata ayıklama raporu, bilinen 5 kısıt.
+
+### Düzeltildi
+- **Türkçe büyük/küçük harf hatası:** "HEPSİ" yasaklı şıklarda yakalanmıyor, "IŞIK" ile "ışık" farklı şık ve farklı takma ad sayılıyordu. `TextHelper.Normalize` (tr-TR) her yerde kullanılıyor.
+
 ## [0.12.0] — 01.12.2026 · Hafta 12 · Sonuç analizi ve rapor
 
 ### Eklendi

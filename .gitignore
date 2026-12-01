@@ -506,3 +506,6 @@ scripts/vize-hazirlik-sonuc.txt
 scripts/demo-link.txt
 scripts/tunel-dene-sonuc.txt
 scripts/tunel-*.txt
+# Hafta 13 test sonucu (yerel)
+scripts/birim-testleri-sonuc.txt
+tests/TestResults/

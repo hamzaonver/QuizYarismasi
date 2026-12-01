@@ -294,7 +294,7 @@ public class SessionService
             return Result<int>.Fail("Oturum dolu, en fazla 50 kişi katılabilir.");
 
         // Kural: aynı oturumda aynı takma ad iki kez olamaz (büyük/küçük harf fark etmez)
-        bool nicknameTaken = session.Participants.Any(p => p.Nickname.ToLower() == nickname.ToLower());
+        bool nicknameTaken = session.Participants.Any(p => TextHelper.Normalize(p.Nickname) == TextHelper.Normalize(nickname));
         if (nicknameTaken)
             return Result<int>.Fail("Bu takma ad bu oturumda kullanılıyor, başka bir ad seçin.");
 

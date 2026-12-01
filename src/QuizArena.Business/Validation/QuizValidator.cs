@@ -1,3 +1,4 @@
+using QuizArena.Business.Common;
 using QuizArena.Business.Dtos;
 
 namespace QuizArena.Business.Validation;
@@ -66,7 +67,7 @@ public static class QuizValidator
             errors.Add("Şık metni en fazla 200 karakter olabilir.");
 
         // Aynı şık iki kere yazılmış mı? (büyük/küçük harf fark etmez)
-        var texts = filled.Select(o => o.Text!.ToLower()).ToList();
+        var texts = filled.Select(o => TextHelper.Normalize(o.Text)).ToList(); // Hafta 13: Türkçe harf düzeltmesi
         if (texts.Count != texts.Distinct().Count())
             errors.Add("Aynı şık birden fazla kez girilemez.");
 

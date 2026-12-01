@@ -8,6 +8,7 @@
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
 #        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
+#        (Hafta 13: birim testleri ayrı: scripts\birim-testleri.bat)
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
 
@@ -261,7 +262,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.12\.0") "Sayfanın altında sürüm numarası görünüyor (v0.12.0)"
+        Kontrol ($ana.Content -match "v0\.13\.0") "Sayfanın altında sürüm numarası görünüyor (v0.13.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"

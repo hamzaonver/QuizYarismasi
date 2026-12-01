@@ -61,7 +61,7 @@ public class AiQuestionService
         result.ReceivedCount = parsed.Count + result.Warnings.Count;
 
         // 3) Her soruyu doğrula. Quizde zaten olan sorular da tekrar sayılıyor.
-        var usedTexts = new HashSet<string>(quiz.Questions.Select(q => q.Text.Trim().ToLowerInvariant()));
+        var usedTexts = new HashSet<string>(quiz.Questions.Select(q => TextHelper.Normalize(q.Text)));
         int no = 0;
         foreach (var question in parsed)
         {
@@ -77,7 +77,7 @@ public class AiQuestionService
             if (result.Questions.Count >= input.Count || result.Questions.Count >= room)
                 break;
 
-            usedTexts.Add(question.Text.ToLowerInvariant());
+            usedTexts.Add(TextHelper.Normalize(question.Text));
             result.Questions.Add(question);
         }
 

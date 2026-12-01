@@ -1,3 +1,4 @@
+using QuizArena.Business.Common;
 using System.Text.Json;
 using QuizArena.Business.Dtos;
 
@@ -131,7 +132,7 @@ public static class AiOutputValidator
             errors.Add("şık metni çok uzun");
 
         // Aynı şık iki kez yazılmışsa iki "doğru" şık olabilir
-        var lower = question.Options.Select(o => o.ToLowerInvariant()).ToList();
+        var lower = question.Options.Select(TextHelper.Normalize).ToList(); // Hafta 13: Türkçe harf düzeltmesi
         if (lower.Count != lower.Distinct().Count())
             errors.Add("aynı şık iki kez yazılmış");
 
@@ -143,7 +144,7 @@ public static class AiOutputValidator
         if (question.CorrectIndex < 0 || question.CorrectIndex >= question.Options.Count)
             errors.Add("doğru şık numarası geçersiz");
 
-        if (usedTexts.Contains(question.Text.ToLowerInvariant()))
+        if (usedTexts.Contains(TextHelper.Normalize(question.Text)))
             errors.Add("bu soru zaten var");
 
         return errors;

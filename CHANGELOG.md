@@ -11,6 +11,16 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [0.12.0] — 01.12.2026 · Hafta 12 · Sonuç analizi ve rapor
+
+### Eklendi
+- **Sonuç raporu** (`/Session/Report/{id}`): sınıf başarısı, ortalama/en yüksek puan, cevaplanma oranı, ortalama süre, en zor soru, kısa yorum.
+- **Soru zorluk analizi**: doğru oranına göre Kolay/Orta/Zor, şık dağılımı, en çok seçilen yanlış şık.
+- Grafikler (saf HTML/CSS): soru başına doğru/yanlış/boş çubukları ve öğrenci başarı dağılımı (histogram).
+- **Dışa aktarma**: öğrenciler ve sorular için CSV (UTF-8 BOM, `;` ayraç, CSV injection önlemi), yazdır/PDF görünümü.
+- Öğrenci oturum sonunda kendi özetini görüyor ("4 sorudan 3 tanesini bildin").
+- Biten oturumlarda "📊 Rapor" bağlantıları; entegrasyon testine Hafta 12 bölümü (toplam 90 kontrol).
+
 ## [0.11.0] — 26.11.2026 · Hafta 11 · Puan ve lider tablosu
 
 ### Eklendi

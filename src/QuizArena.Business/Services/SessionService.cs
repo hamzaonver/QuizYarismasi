@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QuizArena.Business.Analysis;
 using QuizArena.Business.Common;
 using QuizArena.Business.Dtos;
 using QuizArena.Business.Scoring;
@@ -13,6 +14,7 @@ namespace QuizArena.Business.Services;
 // Oturumun durumu: Waiting (bekleme salonu) -> Active (sorular soruluyor) -> Finished (bitti)
 // Hafta 9: Öğrencinin cevap vermesi, soru süresi ve "soru kapandı mı" kontrolleri eklendi.
 // Hafta 11: Süre bonuslu puan (ScoreCalculator), lider tablosu (LeaderboardBuilder) ve güç kartları.
+// Hafta 12: Bitmiş oturumun sonuç raporu (SessionReportBuilder).
 public class SessionService
 {
     private readonly ISessionRepository _sessionRepository;
@@ -394,6 +396,18 @@ public class SessionService
         dto.MyTotalScore = myRow.Score;
         dto.TopPlayers = board.Take(SessionRules.LeaderboardTopCount).ToList();
 
+        // Hafta 12: Oturum bitince öğrenciye kendi kısa özeti ("8 sorudan 6'sını bildin")
+        if (session.Status == SessionStatus.Finished)
+        {
+            var report = SessionReportBuilder.Build(session);
+            var mine = report.Students.FirstOrDefault(r => r.Nickname == me.Nickname);
+            if (mine != null)
+            {
+                dto.MyCorrectCount = mine.CorrectCount;
+                dto.AskedQuestionCount = report.AskedQuestionCount;
+            }
+        }
+
         // Bir önceki sorunun sonucu. Oturum bittiyse son sorunun sonucu.
         int previousIndex = session.Status == SessionStatus.Finished
             ? session.CurrentQuestionIndex
@@ -559,6 +573,23 @@ public class SessionService
             return Result.Fail("Bu kart zaten kullanıldı.");
         }
         return Result.Ok();
+    }
+
+    // ==================== SONUÇ ANALİZİ (Hafta 12) ====================
+
+    // Bitmiş oturumun raporu. Sadece oturumu açan öğretmen görebilir.
+    public async Task<Result<SessionReportDto>> GetReportAsync(int sessionId, int teacherId)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        var check = CheckHost(session, teacherId);
+        if (!check.Success)
+            return Result<SessionReportDto>.Fail(check.Errors[0], check.ErrorType);
+
+        // Oturum devam ederken rapor yanlış/eksik olur; bitince hazırlıyorum
+        if (session!.Status != SessionStatus.Finished)
+            return Result<SessionReportDto>.Fail("Rapor, oturum bittikten sonra hazırlanır.");
+
+        return Result<SessionReportDto>.Ok(SessionReportBuilder.Build(session));
     }
 
     // ==================== GERÇEK ZAMANLI (Hafta 9) ====================

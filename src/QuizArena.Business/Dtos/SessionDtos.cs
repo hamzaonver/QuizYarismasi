@@ -88,6 +88,10 @@ public class StudentSessionDto
     public bool CanUsePowerCard { get; set; }                 // bu soruda kart kullanılabilir mi
     public string? ActiveCardText { get; set; }               // ör. "2x aktif"
     public List<int> HiddenOptionIndexes { get; set; } = new(); // 50:50 ile elenen şıklar
+
+    // Hafta 12: Oturum bitince öğrencinin kendi özeti
+    public int MyCorrectCount { get; set; }
+    public int AskedQuestionCount { get; set; }
 }
 
 // Hafta 11: Lider tablosundaki bir satır

@@ -137,6 +137,11 @@
             {
                 <p class="fs-5 mb-1"><strong>@Model.MyRank.</strong> oldun · Toplam puanın: <strong>@Model.MyTotalScore</strong></p>
             }
+            @if (Model.AskedQuestionCount > 0)
+            {
+                @* Hafta 12: öğrencinin kendi kısa özeti *@
+                <p class="mb-1" id="my-summary">@Model.AskedQuestionCount sorudan <strong>@Model.MyCorrectCount</strong> tanesini bildin.</p>
+            }
             <p class="text-muted mb-0">
                 @(Model.MyRank >= 1 && Model.MyRank <= 3 ? "Muhteşemsin, kürsüdesin! 🎉" : "Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟")
             </p>

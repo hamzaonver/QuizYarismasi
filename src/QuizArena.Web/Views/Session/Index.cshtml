@@ -38,7 +38,14 @@ else
                             <td><partial name="_SessionStatusBadge" model="s.Status" /></td>
                             <td>@s.ParticipantCount</td>
                             <td class="text-muted small">@s.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                            <td class="text-end"><a class="btn btn-outline-primary btn-sm" asp-action="Host" asp-route-id="@s.Id">Aç</a></td>
+                            <td class="text-end text-nowrap">
+                                @if (s.Status == SessionStatus.Finished)
+                                {
+                                    @* Hafta 12 *@
+                                    <a class="btn btn-outline-success btn-sm" asp-action="Report" asp-route-id="@s.Id">📊 Rapor</a>
+                                }
+                                <a class="btn btn-outline-primary btn-sm" asp-action="Host" asp-route-id="@s.Id">Aç</a>
+                            </td>
                         </tr>
                     }
                 </tbody>

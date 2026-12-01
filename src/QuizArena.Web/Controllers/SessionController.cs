@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QuizArena.Business.Common;
+using System.Text;
+using QuizArena.Business.Analysis;
 using QuizArena.Business.Services;
 using QuizArena.Web.Hubs;
 
@@ -132,6 +134,45 @@ public class SessionController : Controller
     }
 
     // Kayıt yoksa 404, başkasınınsa 403, diğer hatalarda mesajla oturum sayfasına dön
+    // ==================== Hafta 12: Sonuç raporu ====================
+
+    // Bitmiş oturumun analiz sayfası (grafikler + tablolar)
+    [HttpGet]
+    public async Task<IActionResult> Report(int id)
+    {
+        var result = await _sessionService.GetReportAsync(id, TeacherId);
+        if (!result.Success)
+            return ShowError(result, id);
+        return View(result.Data);
+    }
+
+    // Dışa aktarma: öğrenci sonuçları (CSV, Excel'de açılır)
+    [HttpGet]
+    public async Task<IActionResult> ExportStudents(int id)
+    {
+        var result = await _sessionService.GetReportAsync(id, TeacherId);
+        if (!result.Success)
+            return ShowError(result, id);
+        return CsvFile(ReportCsvExporter.StudentsCsv(result.Data!), $"oturum-{id}-ogrenciler.csv");
+    }
+
+    // Dışa aktarma: soru analizi (CSV)
+    [HttpGet]
+    public async Task<IActionResult> ExportQuestions(int id)
+    {
+        var result = await _sessionService.GetReportAsync(id, TeacherId);
+        if (!result.Success)
+            return ShowError(result, id);
+        return CsvFile(ReportCsvExporter.QuestionsCsv(result.Data!), $"oturum-{id}-sorular.csv");
+    }
+
+    // UTF-8 BOM ekliyorum ki Excel Türkçe harfleri doğru göstersin
+    private FileContentResult CsvFile(string csv, string fileName)
+    {
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
     private IActionResult ShowError(Result result, int? sessionId = null)
     {
         if (result.ErrorType == ErrorType.NotFound)

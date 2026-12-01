@@ -95,7 +95,8 @@
                 {
                     <p class="small text-muted mb-0">Bitiş: @Model.EndedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p>
                 }
-                <p class="hint mt-3 mb-0">Ayrıntılı sonuç analizi 12. haftada eklenecek.</p>
+                @* Hafta 12: sonuç analizi *@
+                <a class="btn btn-primary fw-bold mt-3" asp-action="Report" asp-route-id="@Model.Id" id="report-link">📊 Sonuç raporunu aç</a>
             }
         </div>
     </div>

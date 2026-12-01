@@ -1,0 +1,191 @@
+@model SessionReportDto
+@{
+    ViewData["Title"] = "Sonuç raporu";
+    var tr = new System.Globalization.CultureInfo("tr-TR"); // 6,9 sn gibi Türkçe ondalık
+    int maxBin = Math.Max(1, Model.SuccessHistogram.DefaultIfEmpty(0).Max());
+    string[] binLabels = { "%0–20", "%20–40", "%40–60", "%60–80", "%80–100" };
+    string DifficultyCss(string d) => d switch { "Kolay" => "diff-easy", "Orta" => "diff-medium", "Zor" => "diff-hard", _ => "diff-none" };
+    string LevelCss(string l) => l switch { "Çok iyi" => "diff-easy", "İyi" => "diff-easy", "Gelişiyor" => "diff-medium", _ => "diff-hard" };
+}
+
+@* Hafta 12: Oturum sonuç analizi ve raporu. Bütün sayılar SessionReportBuilder'da hesaplanıyor;
+   bu sayfa sadece gösteriyor. Grafikler saf HTML/CSS: dış kütüphane yok, yazdırınca da çıkıyor. *@
+
+<nav aria-label="breadcrumb" class="no-print">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Oturumlarım</a></li>
+        <li class="breadcrumb-item"><a asp-action="Host" asp-route-id="@Model.SessionId">@Model.JoinCode</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Sonuç raporu</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="page-title h3 mb-1">📊 Sonuç raporu</h1>
+        <p class="page-subtitle mb-0">
+            <strong>@Model.QuizTitle</strong> · Kod @Model.JoinCode
+            @if (Model.StartedAt != null)
+            {
+                <span> · @Model.StartedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+            }
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <a class="btn btn-outline-primary btn-sm" asp-action="ExportStudents" asp-route-id="@Model.SessionId" id="export-students">⬇ Öğrenciler (CSV)</a>
+        <a class="btn btn-outline-primary btn-sm" asp-action="ExportQuestions" asp-route-id="@Model.SessionId" id="export-questions">⬇ Sorular (CSV)</a>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨 Yazdır / PDF</button>
+    </div>
+</div>
+
+@foreach (var note in Model.DataNotes)
+{
+    <div class="alert alert-warning py-2 small" role="note">ℹ️ @note</div>
+}
+
+@* ---------- Özet kutucukları ---------- *@
+<div class="stat-grid mb-4">
+    <div class="stat-tile"><div class="stat-label">Katılımcı</div><div class="stat-value">@Model.ParticipantCount</div></div>
+    <div class="stat-tile"><div class="stat-label">Sınıf başarısı</div><div class="stat-value" id="class-success">%@Model.ClassSuccessPercent.ToString("0")</div><div class="stat-note">tüm cevaplar içinde doğru oranı</div></div>
+    <div class="stat-tile"><div class="stat-label">Ortalama puan</div><div class="stat-value">@Model.AverageScore.ToString("0")</div><div class="stat-note">en yüksek @Model.HighestScore</div></div>
+    <div class="stat-tile"><div class="stat-label">Cevaplanma</div><div class="stat-value">%@Model.AnswerRatePercent.ToString("0")</div><div class="stat-note">boş bırakılmayan</div></div>
+    <div class="stat-tile"><div class="stat-label">Ort. cevap süresi</div><div class="stat-value">@Model.AverageResponseSeconds.ToString("0.#", tr) sn</div></div>
+    <div class="stat-tile"><div class="stat-label">En zor soru</div><div class="stat-value" id="hardest-question">@(Model.HardestQuestionNo?.ToString() ?? "–")</div><div class="stat-note">@Model.AskedQuestionCount soru soruldu</div></div>
+</div>
+
+@if (Model.Summary.Count > 0)
+{
+    <div class="qa-card mb-4" id="report-summary">
+        <h2 class="h5 fw-bold mb-2">📝 Kısa yorum</h2>
+        <ul class="mb-0">
+            @foreach (var line in Model.Summary)
+            {
+                <li>@line</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="row g-4 mb-4">
+    @* ---------- Grafik 1: Soru başına doğru / yanlış / boş ---------- *@
+    <div class="col-lg-7">
+        <div class="qa-card h-100">
+            <h2 class="h5 fw-bold mb-1">Soru başına sonuçlar</h2>
+            <p class="small text-muted mb-2">Her çubuk bir soru; uzunluk katılımcıların yüzdesi (boş bırakanlar dahil).</p>
+            <div class="chart-legend mb-2" aria-hidden="true">
+                <span><i class="swatch sw-correct"></i>✓ Doğru</span>
+                <span><i class="swatch sw-wrong"></i>✗ Yanlış</span>
+                <span><i class="swatch sw-blank"></i>– Boş</span>
+            </div>
+            <div class="bar-chart" role="img" aria-label="Soru başına doğru, yanlış ve boş cevap oranları. Ayrıntılar aşağıdaki tabloda.">
+                @foreach (var q in Model.Questions)
+                {
+                    double total = Math.Max(1, q.CorrectCount + q.WrongCount + q.BlankCount);
+                    double wC = q.CorrectCount * 100.0 / total, wW = q.WrongCount * 100.0 / total, wB = q.BlankCount * 100.0 / total;
+                    <div class="bar-row">
+                        <div class="bar-label">@q.No. soru</div>
+                        <div class="bar-track">
+                            @if (q.CorrectCount > 0)
+                            {
+                                <div class="bar-seg seg-correct" style="width:@wC.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%" title="@q.No. soru · Doğru: @q.CorrectCount kişi (%@q.CorrectPercent.ToString("0"))"></div>
+                            }
+                            @if (q.WrongCount > 0)
+                            {
+                                <div class="bar-seg seg-wrong" style="width:@wW.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%" title="@q.No. soru · Yanlış: @q.WrongCount kişi"></div>
+                            }
+                            @if (q.BlankCount > 0)
+                            {
+                                <div class="bar-seg seg-blank" style="width:@wB.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%" title="@q.No. soru · Boş: @q.BlankCount kişi"></div>
+                            }
+                        </div>
+                        <div class="bar-value">%@q.CorrectPercent.ToString("0") doğru</div>
+                    </div>
+                }
+                <div class="bar-axis"><span>%0</span><span>%50</span><span>%100</span></div>
+            </div>
+        </div>
+    </div>
+
+    @* ---------- Grafik 2: Öğrencilerin başarı dağılımı ---------- *@
+    <div class="col-lg-5">
+        <div class="qa-card h-100">
+            <h2 class="h5 fw-bold mb-1">Başarı dağılımı</h2>
+            <p class="small text-muted mb-2">Kaç öğrencinin hangi başarı aralığında olduğu.</p>
+            <div class="histogram" role="img" aria-label="Öğrencilerin başarı yüzdesine göre dağılımı">
+                @for (int i = 0; i < Model.SuccessHistogram.Count; i++)
+                {
+                    int count = Model.SuccessHistogram[i];
+                    double h = count * 100.0 / maxBin;
+                    <div class="hist-col" title="@binLabels[i]: @count öğrenci">
+                        <div class="hist-count">@count</div>
+                        <div class="hist-bar-wrap"><div class="hist-bar" style="height:@h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                        <div class="hist-label">@binLabels[i]</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ---------- Tablo: Soru analizi ---------- *@
+<div class="qa-card mb-4">
+    <h2 class="h5 fw-bold mb-3">Soru analizi</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0" id="question-table">
+            <thead>
+                <tr><th>No</th><th>Soru</th><th class="text-end">Doğru</th><th class="text-end">Ort. süre</th><th>Zorluk</th><th>En çok seçilen yanlış</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var q in Model.Questions)
+                {
+                    <tr class="@(q.No == Model.HardestQuestionNo ? "row-hardest" : "")">
+                        <td class="fw-bold">@q.No</td>
+                        <td>
+                            <details>
+                                <summary>@q.Text</summary>
+                                <ul class="option-stats">
+                                    @foreach (var o in q.Options)
+                                    {
+                                        <li>
+                                            <span class="fw-bold">@o.Letter)</span> @o.Text @(o.IsCorrect ? "✓" : "")
+                                            <span class="text-muted">— @o.Count kişi (%@o.Percent.ToString("0"))</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        </td>
+                        <td class="text-end text-nowrap">%@q.CorrectPercent.ToString("0") <span class="text-muted small">(@q.CorrectCount/@(q.CorrectCount + q.WrongCount + q.BlankCount))</span></td>
+                        <td class="text-end text-nowrap">@q.AverageResponseSeconds.ToString("0.#", tr) sn</td>
+                        <td><span class="diff-badge @DifficultyCss(q.Difficulty)">@q.Difficulty</span></td>
+                        <td class="small">@(q.CommonMistake ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="hint small mt-2 mb-0">Zorluk: doğru oranı %70 ve üstü <strong>Kolay</strong>, %40–70 <strong>Orta</strong>, %40 altı <strong>Zor</strong>. Soru metnine tıklayınca şıkların dağılımı açılır.</p>
+</div>
+
+@* ---------- Tablo: Öğrenciler ---------- *@
+<div class="qa-card">
+    <h2 class="h5 fw-bold mb-3">Öğrenciler</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0" id="student-table">
+            <thead>
+                <tr><th>Sıra</th><th>Takma ad</th><th class="text-end">Puan</th><th class="text-center">✓ / ✗ / –</th><th class="text-end">Başarı</th><th>Durum</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Students)
+                {
+                    <tr>
+                        <td>@(s.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => s.Rank + "." })</td>
+                        <td class="fw-semibold">@s.Nickname</td>
+                        <td class="text-end">@s.Score</td>
+                        <td class="text-center text-nowrap">@s.CorrectCount / @s.WrongCount / @s.BlankCount</td>
+                        <td class="text-end">%@s.SuccessPercent.ToString("0")</td>
+                        <td><span class="diff-badge @LevelCss(s.Level)">@s.Level</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

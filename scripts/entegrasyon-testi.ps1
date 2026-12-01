@@ -7,7 +7,7 @@
 # Akış:  Hafta 4 veritabanı -> Hafta 5 kayıt/giriş/rol -> Hafta 6 quiz oluşturma
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
-#        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları
+#        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
 
@@ -261,7 +261,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v0\.11\.0") "Sayfanın altında sürüm numarası görünüyor (v0.11.0)"
+        Kontrol ($ana.Content -match "v0\.12\.0") "Sayfanın altında sürüm numarası görünüyor (v0.12.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -457,6 +457,29 @@ try {
         Kontrol ($son.Content -match "podium" -and $son.Content -match "Herkese tebrikler") "Oturum bitince kürsü (ilk 3) gösteriliyor"
         $sonA = Sayfa "/Student/Play/$s11" $ogrenciA
         Kontrol ($sonA.Content -match "1\.</strong> oldun") "Öğrenci oturum sonunda kaçıncı olduğunu görüyor"
+
+        # -------------------------------------------------------
+        Baslik "11) Hafta 12 - Sonuç analizi ve rapor"
+        # Hafta 11 bölümündeki oturum: 3 soru, 2 öğrenci; 1. soruyu ikisi de bildi, 2. ve 3. soru boş kaldı
+        Kontrol ($son.Content -match "Sonuç raporunu aç") "Bitmiş oturum ekranında 'Sonuç raporu' bağlantısı var"
+        $rapor = Sayfa "/Session/Report/$s11" $ogretmenT
+        Kontrol ($rapor.Content -match "Sonuç raporu" -and $rapor.Content -match 'id="question-table"' -and $rapor.Content -match 'id="student-table"') "Rapor sayfası açılıyor (özet, grafikler, soru ve öğrenci tabloları)"
+        Kontrol ($rapor.Content -match 'id="class-success">%33<') "Sınıf başarısı doğru hesaplandı: 6 cevaptan 2 doğru = %33 (boşlar dahil)"
+        Kontrol ($rapor.Content -match 'id="hardest-question">2<') "En zor soru doğru bulundu (2. soru, doğru oranı %0)"
+        Kontrol ($rapor.Content -match "boş kaldı") "Eksik veri (boş cevaplar) raporda belirtiliyor"
+        $csv = Invoke-WebRequest "$url/Session/ExportStudents/$s11" -WebSession $ogretmenT -UseBasicParsing
+        $csvBayt = $csv.RawContentStream.ToArray()
+        $csvMetin = [System.Text.Encoding]::UTF8.GetString($csvBayt)
+        Kontrol ($csvBayt[0] -eq 0xEF -and $csvBayt[1] -eq 0xBB -and $csvMetin -match "Sıra;Takma ad;Puan" -and $csvMetin -match "Ali") "Öğrenci sonuçları CSV olarak indiriliyor (Excel için UTF-8 BOM, ; ayraçlı)"
+        $csv2 = Invoke-WebRequest "$url/Session/ExportQuestions/$s11" -WebSession $ogretmenT -UseBasicParsing
+        $csv2Metin = [System.Text.Encoding]::UTF8.GetString($csv2.RawContentStream.ToArray())
+        Kontrol ($csv2Metin -match "Zorluk" -and $csv2Metin -match "Zor") "Soru analizi CSV olarak indiriliyor"
+        $ogrRapor = Sayfa "/Session/Report/$s11" $ogrenciA
+        Kontrol ($ogrRapor.Content -notmatch 'id="student-table"') "Öğrenci raporu açamıyor (sadece oturumun öğretmeni)"
+        $sonA = Sayfa "/Student/Play/$s11" $ogrenciA
+        Kontrol ($sonA.Content -match "3 sorudan" -and $sonA.Content -match "tanesini bildin") "Öğrenci oturum sonunda kendi özetini görüyor"
+        $demoRapor = Sayfa "/Session/Report/1" $ogretmen
+        Kontrol ($demoRapor.Content -match "Kısa yorum") "Örnek (DEMO01) oturumun raporu açılıyor"
     }
 }
 catch {

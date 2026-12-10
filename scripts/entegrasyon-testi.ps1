@@ -10,6 +10,7 @@
 #        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
 #        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik -> Hafta 15 final sürüm
 #        -> v1.1 Kahoot'tan esinlenen etkinlikler (Doğru/Yanlış, Anket, 🔥 cevap serisi)
+#        -> v1.2 çeşitlilik (bilgi kartı, yazılı cevap, resimli soru, takım modu, rozetler, takma ad önerici)
 #        (Hafta 13: birim testleri ayrı: scripts\birim-testleri.bat)
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
@@ -75,6 +76,22 @@ function Kayit($oturum, $ad, $eposta, $parola, $rol, $davet) {
     return Gonder "/Account/Register" $form $oturum
 }
 function Adres($cevap) { return $cevap.Url }
+# v1.2: Dosyalı form gönderir (resim yükleme). Windows PowerShell 5.1'de -Form olmadığı için HttpClient kullanıyorum;
+# oturum çerezleri (giriş + CSRF) WebSession'dan alınıyor.
+function GonderDosyali($adres, $alanlar, $dosyaAlani, $dosyaYolu, $oturum) {
+    Add-Type -AssemblyName System.Net.Http
+    $handler = New-Object System.Net.Http.HttpClientHandler
+    $handler.CookieContainer = $oturum.Cookies
+    $client = New-Object System.Net.Http.HttpClient($handler)
+    $icerik = New-Object System.Net.Http.MultipartFormDataContent
+    foreach ($k in $alanlar.Keys) { $icerik.Add((New-Object System.Net.Http.StringContent([string]$alanlar[$k])), $k) }
+    $dosya = New-Object System.Net.Http.ByteArrayContent(,[System.IO.File]::ReadAllBytes($dosyaYolu))
+    $icerik.Add($dosya, $dosyaAlani, [System.IO.Path]::GetFileName($dosyaYolu))
+    $yanit = $client.PostAsync("$url$adres", $icerik).Result
+    $metin = $yanit.Content.ReadAsStringAsync().Result
+    $client.Dispose()
+    return [pscustomobject]@{ Content = [System.Net.WebUtility]::HtmlDecode($metin); Url = $yanit.RequestMessage.RequestUri.AbsolutePath; StatusCode = [int]$yanit.StatusCode }
+}
 
 # ---------------------------------------------------------------
 Baslik "1) Derleme"
@@ -264,7 +281,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v1\.1\.0") "Sayfanın altında güncel sürüm numarası görünüyor (v1.1.0)"
+        Kontrol ($ana.Content -match "v1\.2\.0") "Sayfanın altında güncel sürüm numarası görünüyor (v1.2.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -507,9 +524,9 @@ try {
             $sorunlu = @()
             foreach ($a in $grup.Adresler) {
                 $c = Sayfa $a $grup.Oturum
-                if ($c.StatusCode -ne 200 -or $c.Content -notmatch "v1\.1\.0") { $sorunlu += "$a ($($c.StatusCode))" }
+                if ($c.StatusCode -ne 200 -or $c.Content -notmatch "v1\.2\.0") { $sorunlu += "$a ($($c.StatusCode))" }
             }
-            Kontrol ($sorunlu.Count -eq 0) "$($grup.Ad): $($grup.Adresler.Count) ana sayfanın hepsi açılıyor ve v1.1.0 gösteriyor $($sorunlu -join ', ')"
+            Kontrol ($sorunlu.Count -eq 0) "$($grup.Ad): $($grup.Adresler.Count) ana sayfanın hepsi açılıyor ve v1.2.0 gösteriyor $($sorunlu -join ', ')"
         }
         $yok = Sayfa "/boyle-bir-sayfa-yok" (YeniOturum)
         Kontrol ($yok.StatusCode -eq 404) "Olmayan adres düzgün 404 sayfasına gidiyor"
@@ -616,6 +633,124 @@ try {
         $rapor14 = Sayfa "/Session/Report/$s14" $ogretmenT
         Kontrol ($rapor14.Content -match 'id="poll-results"' -and $rapor14.Content -match "Köpek" -and $rapor14.Content -match "2 kişi \(%100\)") "Raporda anket sonuçları ayrı bölümde (Köpek: 2 kişi, %100)"
         Kontrol ($rapor14.Content -match 'id="class-success">%75<') "Sınıf başarısına anket katılmıyor: 4 cevaptan 3 doğru = %75"
+
+        # -------------------------------------------------------
+        Baslik "15) v1.2 - Çeşitlilik: bilgi kartı, yazılı cevap, resimli soru, takım modu, rozetler"
+        $oneri = Invoke-RestMethod "$url/Student/SuggestNickname" -WebSession $ogrenciA
+        Kontrol ($oneri.nickname.Length -ge 2 -and $oneri.nickname.Length -le 20 -and $oneri.nickname -match " ") "Takma ad önerici çocuk dostu bir ad veriyor ($($oneri.nickname))"
+        $demoQuizler = Sayfa "/Quiz" $ogretmen
+        $ornekResim = Invoke-WebRequest "$url/img/ornek/sekiller.png" -UseBasicParsing
+        Kontrol ($demoQuizler.Content -match "Karışık Etkinlikler 2" -and $ornekResim.StatusCode -eq 200) "Örnek veride v1.2 quizi ve örnek soru resmi var"
+
+        $f = Sayfa "/Quiz/Create" $ogretmenT
+        $q15 = Gonder "/Quiz/Create" @{ Title = "v1.2 Cesitlilik Quizi"; Description = "Otomatik test"; DefaultTimeLimitSeconds = 20
+                                        __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        $quiz15 = (Adres $q15).Split("/")[-1]
+        Kontrol ($q15.Content -match 'id="add-typed"' -and $q15.Content -match 'id="add-info"') "Quiz sayfasında '+ Yazılı cevap' ve '+ Bilgi kartı' kısayolları var"
+
+        # 1) Bilgi kartı: formdan şık ve puan gelse bile puansız, şıksız kaydedilir
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15&type=3" $ogretmenT
+        $bilgi = Gonder "/Quiz/AddQuestion?quizId=$quiz15" @{ Type = 3; Text = "Başkent, bir ülkenin yönetim merkezidir."; TimeLimitSeconds = 10; Points = 1000
+                    "Options[0]" = "Fazla"; "Options[1]" = "Sik"; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($bilgi.Content -match "📖 Bilgi kartı" -and $bilgi.Content -notmatch ">Fazla<") "Bilgi kartı eklendi (şıksız, puansız)"
+
+        # 2) Yazılı cevap: iki kabul edilen cevap
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15&type=4" $ogretmenT
+        Kontrol ($f.Content -match 'id="options-title">Kabul edilen cevaplar') "Yazılı cevap formunda şıklar 'Kabul edilen cevaplar' oluyor"
+        $yazili = Gonder "/Quiz/AddQuestion?quizId=$quiz15" @{ Type = 4; Text = "Türkiye'nin başkenti neresidir?"; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "Ankara"; "Options[1]" = "Ankara şehri"; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($yazili.Content -match "Kabul edilen cevaplar:</strong> Ankara · Ankara şehri") "Yazılı cevap sorusu iki kabul edilen cevapla eklendi"
+
+        # 3) Resimli soru: gerçek PNG kabul, sahte "PNG" (aslında metin) ve uydurma resim adresi red
+        $png = Join-Path $env:TEMP ("qa-resim-" + [guid]::NewGuid().ToString("N") + ".png")
+        [System.IO.File]::WriteAllBytes($png, [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+        $sahte = Join-Path $env:TEMP ("qa-sahte-" + [guid]::NewGuid().ToString("N") + ".png")
+        Set-Content -Path $sahte -Value "<script>alert(1)</script>" -Encoding ASCII
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15" $ogretmenT
+        $alanlar = @{ Text = "Resimde kaç kare var?"; TimeLimitSeconds = 20; Points = 1000; "Options[0]" = "1"; "Options[1]" = "2"; CorrectIndex = 1
+                      __RequestVerificationToken = (Anahtar $f.Content) }
+        $sahteCevap = GonderDosyali "/Quiz/AddQuestion?quizId=$quiz15" $alanlar "Image" $sahte $ogretmenT
+        Kontrol ($sahteCevap.Content -match "Sadece PNG, JPG, GIF ya da WEBP") "Adı .png olan ama resim olmayan dosya reddediliyor (ilk baytlara bakılıyor)"
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15" $ogretmenT
+        $uydurma = Gonder "/Quiz/AddQuestion?quizId=$quiz15" @{ Text = "Uydurma resim"; TimeLimitSeconds = 20; Points = 1000; "Options[0]" = "1"; "Options[1]" = "2"
+                    CorrectIndex = 1; ImagePath = "/../../appsettings.json"; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($uydurma.Content -match "Geçersiz resim") "Formdan uydurma resim adresi gönderilemiyor"
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15" $ogretmenT
+        $alanlar.__RequestVerificationToken = (Anahtar $f.Content)
+        $resimli = GonderDosyali "/Quiz/AddQuestion?quizId=$quiz15" $alanlar "Image" $png $ogretmenT
+        $resimYolu = ""
+        if ($resimli.Content -match 'src="(/uploads/sorular/[a-f0-9]{32}\.png)"') { $resimYolu = $matches[1] }
+        $resimIstek = if ($resimYolu) { Invoke-WebRequest "$url$resimYolu" -UseBasicParsing } else { $null }
+        Kontrol ($resimYolu -ne "" -and $resimIstek.StatusCode -eq 200) "Gerçek PNG yüklendi, rastgele adla kaydedildi ve açılıyor ($resimYolu)"
+        Remove-Item $png, $sahte -ErrorAction SilentlyContinue
+
+        # Oturum + takım modu
+        $d = Sayfa "/Quiz/Details/$quiz15" $ogretmenT
+        $y = Gonder "/Quiz/Publish/$quiz15`?publish=true" @{ __RequestVerificationToken = (Anahtar $d.Content) } $ogretmenT
+        $h15 = Gonder "/Session/Create?quizId=$quiz15" @{ __RequestVerificationToken = (Anahtar $y.Content) } $ogretmenT
+        $s15 = (Adres $h15).Split("/")[-1]
+        $kod15 = ""
+        if ($h15.Content -match 'id="join-code">([A-Z0-9]{6})<') { $kod15 = $matches[1] }
+        Kontrol ($h15.Content -match 'id="team-form"') "Bekleme salonunda takım modu seçimi var"
+        $tk = Gonder "/Session/SetTeams/$s15" @{ teamCount = 5; __RequestVerificationToken = (Anahtar $h15.Content) } $ogretmenT
+        Kontrol ($tk.Content -match "Takım sayısı 2, 3 ya da 4") "Geçersiz takım sayısı (5) reddediliyor"
+        $tk = Gonder "/Session/SetTeams/$s15" @{ teamCount = 2; __RequestVerificationToken = (Anahtar $tk.Content) } $ogretmenT
+        foreach ($o in @(@{ S = $ogrenciA; Ad = "Ali" }, @{ S = $ogrenciB; Ad = "Ayse" }, @{ S = $ogrenciC; Ad = "Mehmet" })) {
+            $pn = Sayfa "/Student" $o.S
+            $null = Gonder "/Student/Join" @{ "Join.JoinCode" = $kod15; "Join.Nickname" = $o.Ad; __RequestVerificationToken = (Anahtar $pn.Content) } $o.S
+        }
+        $h = Sayfa "/Session/Host/$s15" $ogretmenT
+        Kontrol ($h.Content -match "Kırmızı Takım:</strong> Ali, Mehmet" -and $h.Content -match "Mavi Takım:</strong> Ayse") "Öğrenciler katılım sırasına göre dengeli dağıtıldı (Kırmızı: Ali, Mehmet · Mavi: Ayse)"
+        $bekle = Sayfa "/Student/Play/$s15" $ogrenciB
+        Kontrol ($bekle.Content -match "Takımın: 🔵 Mavi Takım") "Öğrenci bekleme salonunda takımını görüyor"
+
+        Start-Sleep -Seconds 11 # hız sınırı sayacı sıfırlansın (önceki bölümler)
+        $null = Gonder "/Session/Start/$s15" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        # Soru 1: bilgi kartı
+        $oyunA = Sayfa "/Student/Play/$s15" $ogrenciA
+        Kontrol ($oyunA.Content -match 'id="info-card-note"' -and $oyunA.Content -notmatch 'id="answer-form"') "Bilgi kartında öğrenciye cevap formu yok, sadece bilgi"
+        $bilgiCevap = Gonder "/Student/Answer/$s15" @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($bilgiCevap.Content -match "bilgi kartı, cevap gerekmiyor") "Bilgi kartına sunucu da cevap kabul etmiyor"
+
+        # Soru 2: yazılı cevap
+        $h = Sayfa "/Session/Host/$s15" $ogretmenT
+        $null = Gonder "/Session/Next/$s15" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s15" $ogrenciA
+        Kontrol ($oyunA.Content -match 'id="typed-answer"' -and $oyunA.Content -notmatch "Ankara") "Yazılı cevapta öğrenciye cevap kutusu geliyor, kabul edilen cevap (Ankara) sayfada YOK"
+        $elli = Gonder "/Student/UsePowerCard/$s15" @{ cardType = 2; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($elli.Content -match "yazılı cevap sorularında kullanılamaz") "Yazılı cevapta 50:50 kartı reddediliyor"
+        $sik = Gonder "/Student/Answer/$s15" @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $elli.Content) } $ogrenciA
+        Kontrol ($sik.Content -match "cevabı yazarak vermelisin") "Yazılı cevap sorusuna şıkla cevap verilemiyor"
+        $null = Gonder "/Student/AnswerText/$s15" @{ answerText = "  ANKARA! "; __RequestVerificationToken = (Anahtar $sik.Content) } $ogrenciA
+        $oyunB = Sayfa "/Student/Play/$s15" $ogrenciB
+        $null = Gonder "/Student/AnswerText/$s15" @{ answerText = "İzmir"; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+        $oyunC = Sayfa "/Student/Play/$s15" $ogrenciC
+        $null = Gonder "/Student/AnswerText/$s15" @{ answerText = "ankara şehri"; __RequestVerificationToken = (Anahtar $oyunC.Content) } $ogrenciC
+        $hY = Sayfa "/Session/Host/$s15" $ogretmenT
+        Kontrol ($hY.Content -match 'id="typed-closed"' -and $hY.Content -match "Kabul edilen cevap: Ankara / Ankara şehri" -and $hY.Content -match "✗ İzmir") "Soru kapanınca öğretmen kabul edilen cevapları ve sınıfın yazdıklarını görüyor"
+
+        # Soru 3: resimli çoktan seçmeli
+        $null = Gonder "/Session/Next/$s15" @{ __RequestVerificationToken = (Anahtar $hY.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s15" $ogrenciA
+        Kontrol ($oyunA.Content -match 'id="question-image"' -and $oyunA.Content -match "5 soru üst üste|soruyu bildin") "Resimli soru öğrenciye resmiyle geliyor; '  ANKARA! ' doğru sayıldı"
+        $oyunB = Sayfa "/Student/Play/$s15" $ogrenciB
+        Kontrol ($oyunB.Content -match "Senin cevabın: İzmir" -and $oyunB.Content -match "Doğru cevap: Ankara / Ankara şehri") "Yanlış yazan öğrenci kendi cevabını ve doğru cevabı görüyor"
+        foreach ($o in @($ogrenciA, $ogrenciB, $ogrenciC)) {
+            $sayfa = Sayfa "/Student/Play/$s15" $o
+            $null = Gonder "/Student/Answer/$s15" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $sayfa.Content) } $o
+        }
+        $h = Sayfa "/Session/Host/$s15" $ogretmenT
+        $null = Gonder "/Session/Next/$s15" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+
+        # Oturum sonu: rozetler, takımlar, rapor
+        $sonA = Sayfa "/Student/Play/$s15" $ogrenciA
+        Kontrol ($sonA.Content -match 'id="my-badges"' -and $sonA.Content -match "Tam İsabet") "Hepsini bilen öğrenci 'Tam İsabet' rozetini görüyor"
+        $sonB = Sayfa "/Student/Play/$s15" $ogrenciB
+        Kontrol ($sonB.Content -match "Hiç Pes Etmedi") "Yanlış yapan ama hiç boş bırakmayan öğrenci de rozet alıyor (Hiç Pes Etmedi)"
+        $hSon = Sayfa "/Session/Host/$s15" $ogretmenT
+        Kontrol ($hSon.Content -match 'id="badge-winners"' -and $hSon.Content -match "Takım Ruhu") "Öğretmen ekranında rozet kazananlar ve takım rozeti var"
+        $rapor15 = Sayfa "/Session/Report/$s15" $ogretmenT
+        Kontrol ($rapor15.Content -match 'id="team-results"' -and $rapor15.Content -match 'id="class-success">%83<') "Raporda takımlar var; bilgi kartı hesaba girmiyor: 6 cevaptan 5 doğru = %83"
     }
 }
 catch {

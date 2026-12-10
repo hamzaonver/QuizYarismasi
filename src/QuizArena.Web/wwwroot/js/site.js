@@ -217,6 +217,7 @@ async function refreshLeaderboard(url, myNickname) {
         const data = await response.json(); // { myRank, myScore, top: [ {rank, nickname, score} ] }
 
         renderLeaderboard(data.top, myNickname);
+        if (data.teams) renderTeams(data.teams); // v1.2
         const rank = document.getElementById("my-rank");
         if (rank) rank.textContent = data.myRank;
         const score = document.getElementById("my-score");
@@ -242,7 +243,7 @@ function renderLeaderboard(rows, myNickname) {
         rank.textContent = medals[row.rank] || (row.rank + ".");
         const name = document.createElement("span");
         name.className = "lb-name";
-        name.textContent = row.nickname; // textContent: XSS önlemi
+        name.textContent = (row.team ? row.team + " " : "") + row.nickname; // textContent: XSS önlemi; v1.2 takım rengi
         const score = document.createElement("span");
         score.className = "lb-score";
         score.textContent = row.score;
@@ -257,6 +258,28 @@ function renderLeaderboard(rows, myNickname) {
             li.append(streak);
         }
         li.append(score);
+        list.appendChild(li);
+    });
+}
+
+// v1.2: Takım tablosunu yeniden çizer (id="team-list")
+function renderTeams(teams) {
+    const list = document.getElementById("team-list");
+    if (!list || teams.length === 0) return;
+    list.innerHTML = "";
+    teams.forEach(function (team) {
+        const li = document.createElement("li");
+        li.className = "team-" + team.teamNo;
+        const rank = document.createElement("span");
+        rank.className = "lb-rank";
+        rank.textContent = team.rank + ".";
+        const name = document.createElement("span");
+        name.className = "lb-name";
+        name.textContent = team.icon + " " + team.name + " (" + team.members + " kişi)";
+        const score = document.createElement("span");
+        score.className = "lb-score";
+        score.textContent = team.score;
+        li.append(rank, name, score);
         list.appendChild(li);
     });
 }
@@ -287,9 +310,10 @@ function enableAnswerKeys(formId) {
     });
 }
 
-// ===== v1.1: Soru türü formu (Çoktan seçmeli / Doğru-Yanlış / Anket) =====
+// ===== v1.1: Soru türü formu (Çoktan seçmeli / Doğru-Yanlış / Anket; v1.2: Yazılı cevap / Bilgi kartı) =====
 // Kullanıcıya kolaylık: türe göre şıkları ve puan kutusunu düzenler.
 // Asıl kurallar sunucuda (QuestionTypeRules.Prepare + QuizValidator); burası sadece görünüm.
+// Türler: "0" çoktan seçmeli, "1" doğru/yanlış, "2" anket, "3" bilgi kartı, "4" yazılı cevap
 function setupQuestionTypeForm(trueText, falseText) {
     const choices = document.querySelectorAll('#type-choices input[name="Type"]');
     if (choices.length === 0) return;
@@ -299,6 +323,9 @@ function setupQuestionTypeForm(trueText, falseText) {
     const points = document.getElementById("Points");
     const pollHint = document.getElementById("poll-points-hint");
     const optionsHint = document.getElementById("options-hint");
+    const optionsTitle = document.getElementById("options-title");
+    const optionsSection = document.getElementById("options-section");
+    const letters = "ABCDEF";
     let lastPoints = points && points.value !== "0" ? points.value : "1000";
 
     function apply(type) {
@@ -307,8 +334,14 @@ function setupQuestionTypeForm(trueText, falseText) {
         textInputs.forEach(function (input) { input.readOnly = false; });
         if (points) points.readOnly = false;
         rowBox.classList.remove("no-correct");
-        if (addBtn) addBtn.classList.remove("d-none");
+        optionsSection.classList.remove("d-none");
+        if (addBtn) { addBtn.classList.remove("d-none"); addBtn.textContent = type === "4" ? "+ Cevap ekle" : "+ Şık ekle"; }
         if (pollHint) pollHint.classList.add("d-none");
+        optionsTitle.textContent = type === "4" ? "Kabul edilen cevaplar" : "Şıklar";
+        rows.forEach(function (row, i) {
+            row.querySelector(".swatch").textContent = type === "4" ? String(i + 1) : letters[i];
+            row.querySelector("input[type=text]").placeholder = type === "4" ? "Kabul edilen cevap " + (i + 1) : "Şık " + letters[i];
+        });
 
         if (type === "1") { // Doğru / Yanlış
             textInputs[0].value = trueText;
@@ -322,28 +355,44 @@ function setupQuestionTypeForm(trueText, falseText) {
             if (addBtn) addBtn.classList.add("d-none");
             optionsHint.textContent = "(cümle doğruysa 'Doğru'yu, yanlışsa 'Yanlış'ı işaretle)";
         } else {
-            // Doğru/Yanlış'tan geliyorsa hazır metinleri temizle, en az 4 kutu görünsün
+            // Doğru/Yanlış'tan geliyorsa hazır metinleri temizle, en az 4 kutu görünsün (yazılı cevapta 2)
             if (textInputs[0].value === trueText && textInputs[1].value === falseText) {
                 textInputs[0].value = "";
                 textInputs[1].value = "";
             }
-            rows.forEach(function (row, i) { if (i < 4) row.classList.remove("is-hidden"); });
-            if (type === "2") { // Anket
-                rowBox.classList.add("no-correct");
-                rows.forEach(function (row) { row.querySelector("input[type=radio]").checked = false; });
+            const minRows = type === "4" ? 2 : 4;
+            rows.forEach(function (row, i) { if (i < minRows) row.classList.remove("is-hidden"); });
+            if (type === "2" || type === "3") { // Anket ya da Bilgi kartı: puansız
                 if (points) {
                     if (points.value !== "0") lastPoints = points.value;
                     points.value = "0";
                     points.readOnly = true;
                 }
-                if (pollHint) pollHint.classList.remove("d-none");
+                if (pollHint) {
+                    pollHint.textContent = type === "3" ? "Bilgi kartı puansızdır." : "Anket puansızdır.";
+                    pollHint.classList.remove("d-none");
+                }
+            }
+            if (type === "2") {
+                rowBox.classList.add("no-correct");
+                rows.forEach(function (row) { row.querySelector("input[type=radio]").checked = false; });
                 optionsHint.textContent = "(2-6 şık, doğru cevap yok)";
+            } else if (type === "3") {
+                optionsSection.classList.add("d-none"); // bilgi kartında şık yok
+            } else if (type === "4") {
+                rowBox.classList.add("no-correct"); // yazılı cevapta yazılan her cevap doğru
+                optionsHint.textContent = "(öğrencinin yazabileceği doğru cevaplar; büyük/küçük harf ve noktalama fark etmez)";
             } else {
                 optionsHint.textContent = "(2-6 şık, tek doğru cevap)";
             }
         }
-        // Anketten çıkınca eski puanı geri koy
-        if (type !== "2" && points && points.value === "0") points.value = lastPoints;
+        // Puansız türden çıkınca eski puanı geri koy
+        if (type !== "2" && type !== "3" && points && points.value === "0") points.value = lastPoints;
+
+        const textLabel = document.getElementById("text-label");
+        if (textLabel) textLabel.textContent = type === "3" ? "Bilgi kartı metni" : "Soru";
+        const timeLabel = document.getElementById("time-label");
+        if (timeLabel) timeLabel.textContent = type === "3" ? "Gösterim süresi (sn)" : "Süre (sn)";
 
         document.querySelectorAll("#type-choices .type-choice").forEach(function (label) {
             label.classList.toggle("active", label.querySelector("input").value === type);
@@ -352,5 +401,23 @@ function setupQuestionTypeForm(trueText, falseText) {
 
     choices.forEach(function (radio) {
         radio.addEventListener("change", function () { apply(radio.value); });
+    });
+}
+
+// ===== v1.2: Takma ad önerici (katılım formundaki 🎲 butonu) =====
+function setupNicknameSuggest(buttonId, inputId, url) {
+    const button = document.getElementById(buttonId);
+    const input = document.getElementById(inputId);
+    if (!button || !input) return;
+    button.addEventListener("click", async function () {
+        try {
+            const response = await fetch(url, { cache: "no-store" });
+            if (!response.ok) return;
+            const data = await response.json();
+            input.value = data.nickname;
+            input.focus();
+        } catch (e) {
+            // olmazsa öğrenci kendisi yazar
+        }
     });
 }

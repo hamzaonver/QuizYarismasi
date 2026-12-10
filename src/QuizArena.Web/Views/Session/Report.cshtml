@@ -141,12 +141,12 @@
                         <td class="fw-bold">@q.No</td>
                         <td>
                             <details>
-                                <summary>@q.Text</summary>
+                                <summary>@(q.IsTypeAnswer ? "✍️ " : "")@q.Text</summary>
                                 <ul class="option-stats">
                                     @foreach (var o in q.Options)
                                     {
                                         <li>
-                                            <span class="fw-bold">@o.Letter)</span> @o.Text @(o.IsCorrect ? "✓" : "")
+                                            <span class="fw-bold">@(q.IsTypeAnswer ? "Kabul:" : o.Letter + ")")</span> @o.Text @(o.IsCorrect ? "✓" : "")
                                             <span class="text-muted">— @o.Count kişi (%@o.Percent.ToString("0"))</span>
                                         </li>
                                     }
@@ -193,24 +193,54 @@
     </div>
 }
 
+@* ---------- v1.2: Takımlar ---------- *@
+@if (Model.Teams.Count > 0)
+{
+    <div class="qa-card mb-4" id="team-results">
+        <h2 class="h5 fw-bold mb-3">👥 Takımlar</h2>
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Sıra</th><th>Takım</th><th class="text-end">Kişi</th><th class="text-end">Takım puanı (ortalama)</th><th class="text-end">Toplam</th><th>Üyeler</th></tr></thead>
+            <tbody>
+                @foreach (var t in Model.Teams)
+                {
+                    <tr>
+                        <td>@t.Rank.</td>
+                        <td class="fw-semibold">@t.Icon @t.Name</td>
+                        <td class="text-end">@t.MemberCount</td>
+                        <td class="text-end fw-bold">@t.AverageScore</td>
+                        <td class="text-end">@t.TotalScore</td>
+                        <td class="small">@string.Join(", ", t.Members)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
 @* ---------- Tablo: Öğrenciler ---------- *@
 <div class="qa-card">
     <h2 class="h5 fw-bold mb-3">Öğrenciler</h2>
     <div class="table-responsive">
         <table class="table align-middle mb-0" id="student-table">
             <thead>
-                <tr><th>Sıra</th><th>Takma ad</th><th class="text-end">Puan</th><th class="text-center">✓ / ✗ / –</th><th class="text-end">Başarı</th><th>Durum</th></tr>
+                <tr><th>Sıra</th><th>Takma ad</th><th class="text-end">Puan</th><th class="text-center">✓ / ✗ / –</th><th class="text-end">Başarı</th><th>Durum</th><th>Rozetler</th></tr>
             </thead>
             <tbody>
                 @foreach (var s in Model.Students)
                 {
                     <tr>
                         <td>@(s.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => s.Rank + "." })</td>
-                        <td class="fw-semibold">@s.Nickname</td>
+                        <td class="fw-semibold">@s.Nickname
+                            @if (s.TeamName != null)
+                            {
+                                <span class="d-block small text-muted">@s.TeamName</span>
+                            }
+                        </td>
                         <td class="text-end">@s.Score</td>
                         <td class="text-center text-nowrap">@s.CorrectCount / @s.WrongCount / @s.BlankCount</td>
                         <td class="text-end">%@s.SuccessPercent.ToString("0")</td>
                         <td><span class="diff-badge @LevelCss(s.Level)">@s.Level</span></td>
+                        <td class="badge-cell">@foreach (var b in s.Badges) { <span title="@b.Name: @b.Description" aria-label="@b.Name">@b.Icon</span> }</td>
                     </tr>
                 }
             </tbody>

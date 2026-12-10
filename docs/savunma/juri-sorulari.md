@@ -55,7 +55,7 @@ Evet, yardımcı olarak. Her hafta ne için kullandığımı ve nasıl doğrulad
 ## Test
 
 **Nasıl test ettin?**
-3 seviye: 118 birim + entegrasyon testi (xUnit, gerçek migration'lı bellek içi SQLite), 119 kontrollük uçtan uca script, temiz kurulum testi. Business katmanı kapsamı ~%60, kritik kurallar (puan, güç kartı, rapor) tamamen test edildi.
+3 seviye: 161 birim + entegrasyon testi (xUnit, gerçek migration'lı bellek içi SQLite), 144 kontrollük uçtan uca script, temiz kurulum testi. Business katmanı kapsamı ~%60, kritik kurallar (puan, güç kartı, rapor) tamamen test edildi.
 
 **Testlerin bulduğu bir hata?**
 `ToLowerInvariant` Türkçe "İ"yi "i"ye çevirmiyordu; "HEPSİ" şıkkı yakalanmıyordu. `tr-TR` kültürüyle `TextHelper.Normalize` yazdım. 📂 `docs/hata-kaydi.md`
@@ -75,3 +75,14 @@ Doğru/Yanlış sorusu, Anket ve 🔥 cevap serisi. Amaç çeşitlilik: hep ayn�
 
 **Anket neden başarıya katılmıyor, seri neden puan vermiyor?**
 Anketin doğru cevabı yok; katılsaydı herkes yanlış yapmış gibi görünürdü. Seriye bonus puan verilince alttaki öğrenciler küsüyor (Kahoot da bu yüzden kaldırdı); bizim hedefimiz teşvik, o yüzden seri sadece 🔥.
+
+## v1.2 — Çeşitlilik
+
+**Yazılı cevapta doğru cevap nasıl gizli kalıyor?**
+Kabul edilen cevaplar öğrenciye giden veride hiç yok; öğrenci metni gönderiyor, sunucu Türkçe küçük harf ve noktalamadan bağımsız karşılaştırıyor. 📂 `QuestionTypeRules.MatchTypedAnswer`, `SessionService.GetCurrentQuestion`
+
+**Resim yüklemeyi nasıl güvenli yaptın?**
+Dosyanın ilk baytlarına bakıyorum (adına güvenmiyorum), SVG yok, 2 MB sınırı, rastgele ad, adres deseni kontrolü. 📂 `ImageRules`
+
+**Takım puanı ve rozetler nasıl hesaplanıyor?**
+Takım puanı üyelerin ortalaması (kalabalık takım avantajlı olmasın). Rozetler cevaplardan hesaplanıyor, puan vermiyor; amaç kürsüye çıkamayanı da ödüllendirmek. 📂 `TeamRules`, `BadgeCalculator`

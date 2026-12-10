@@ -1,0 +1,16 @@
+@model List<TeamEntryDto>
+@* v1.2: Takım tablosu. Takım puanı = üyelerin ortalaması (kalabalık takım avantajlı olmasın). ViewData["MyTeamNo"] verilirse o satır vurgulanır. *@
+@{
+    var myTeam = ViewData["MyTeamNo"] as int?;
+}
+<ol class="leaderboard team-board" id="team-list">
+    @foreach (var team in Model)
+    {
+        <li class="team-@team.TeamNo @(team.TeamNo == myTeam ? "me" : "")">
+            <span class="lb-rank">@team.Rank.</span>
+            <span class="lb-name">@team.Icon @team.Name (@team.MemberCount kişi)</span>
+            <span class="lb-score" title="Takım puanı: üyelerin ortalaması">@team.AverageScore</span>
+        </li>
+    }
+</ol>
+<p class="hint small mb-0 mt-1">Takım puanı üyelerin puan ortalamasıdır.</p>

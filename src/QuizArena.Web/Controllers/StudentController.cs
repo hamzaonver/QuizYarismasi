@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using QuizArena.Business.Common;
+using QuizArena.Business.Scoring;
 using QuizArena.Business.Services;
 using QuizArena.Entities.Enums;
 using QuizArena.Web.Hubs;
@@ -111,6 +112,38 @@ public class StudentController : Controller
         return RedirectToAction("Play", new { id });
     }
 
+    // v1.2: Yazılı cevap sorusu. answerText: öğrencinin yazdığı cevap
+    [HttpPost]
+    [EnableRateLimiting("cevap")]
+    public async Task<IActionResult> AnswerText(int id, string? answerText)
+    {
+        var result = await _sessionService.SubmitTextAnswerAsync(id, StudentId, answerText);
+        if (!result.Success)
+        {
+            if (result.ErrorType == ErrorType.NotFound)
+                return NotFound();
+            if (result.ErrorType == ErrorType.Forbidden)
+                return Forbid();
+
+            TempData["Error"] = string.Join(" ", result.Errors);
+            return RedirectToAction("Play", new { id });
+        }
+
+        await _notifier.AnswerCountChangedAsync(id, result.Data!.AnsweredCount, result.Data.ParticipantCount);
+        if (result.Data.QuestionClosed)
+            await _notifier.LeaderboardChangedAsync(id, result.Data.Leaderboard);
+
+        TempData["Success"] = "Cevabın kaydedildi!";
+        return RedirectToAction("Play", new { id });
+    }
+
+    // v1.2: Takma ad önerisi (katılım formundaki 🎲 butonu). JSON: { nickname }
+    [HttpGet]
+    public IActionResult SuggestNickname()
+    {
+        return Json(new { nickname = NicknameGenerator.Suggest(Random.Shared) });
+    }
+
     // Hafta 11: Güç kartı kullan (2x Puan / 50:50 / +10 sn)
     [HttpPost]
     [EnableRateLimiting("cevap")]
@@ -141,7 +174,8 @@ public class StudentController : Controller
         {
             myRank = s.MyRank,
             myScore = s.MyTotalScore,
-            top = s.TopPlayers.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak }) // v1.1: 🔥 seri
+            top = s.TopPlayers.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak, team = r.TeamNo != null ? TeamRules.Icon(r.TeamNo.Value) : null }), // v1.1: 🔥 seri, v1.2: takım
+            teams = s.Teams.Select(t => new { rank = t.Rank, teamNo = t.TeamNo, name = t.Name, icon = t.Icon, score = t.AverageScore, members = t.MemberCount }) // v1.2
         });
     }
 

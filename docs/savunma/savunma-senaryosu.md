@@ -5,8 +5,8 @@
 ## Savunmadan önce (bir gün önce + 10 dakika önce)
 
 **Bir gün önce (prova):**
-1. `scripts\birim-testleri.bat` → "BÜTÜN TESTLER GEÇTİ" (118 test)
-2. `scripts\entegrasyon-testi.bat` → "TÜM KONTROLLER BAŞARILI" (119 kontrol)
+1. `scripts\birim-testleri.bat` → "BÜTÜN TESTLER GEÇTİ" (161 test)
+2. `scripts\entegrasyon-testi.bat` → "TÜM KONTROLLER BAŞARILI" (144 kontrol)
 3. Demoyu baştan sona **bir kez sesli prova et** (aşağıdaki akış). Son gün kodda büyük değişiklik yapma.
 4. Telefonu şarj et (öğrenci ekranı için), gerekirse hotspot için hazır olsun.
 
@@ -49,9 +49,10 @@
 | 10 | Öğretmen | **Oturumu erken bitir** → kürsü → **📊 Sonuç raporu** | "Sınıf başarısı, en zor soru, en çok seçilen yanlış şık ve kısa yorum. CSV'yi Excel'de açabilirim." |
 | 11 | (isteğe bağlı) | Visual Studio'da Shift+F5 → F5 | "Bağlantı koparsa rozet sarı oluyor, kendisi yeniden bağlanıyor." |
 | 12 | (isteğe bağlı, v1.1) Öğretmen: **Karışık Etkinlikler** quiziyle oturum | "Kahoot'tan esinlenip üç etkinlik ekledim: Doğru/Yanlış, puansız Anket ve 🔥 cevap serisi. Anket sonucu doğru cevap yerine dağılım olarak çıkıyor; seri puan vermiyor ki alttakiler küsmesin." |
+| 13 | (isteğe bağlı, v1.2) Öğretmen: **Karışık Etkinlikler 2**, bekleme salonunda **2 takım** | "Bilgi kartıyla küçük bir ders, resimli soru, yazılı cevap: öğrencinin yazdığı cevabı sunucu karşılaştırıyor, doğru cevap telefona hiç gitmiyor. Sonunda herkes bir rozet kazanabiliyor." |
 
 ### 4. Test ve kalite (1,5 dk) · Slayt 9
-> "118 birim ve entegrasyon testi, 119 kontrollük uçtan uca test var. Testler gerçek bir hata buldu: Türkçe 'İ' harfi küçük harfe çevrilmiyordu, 'HEPSİ' şıkkı yakalanmıyordu. Adım adım ayıklayıp düzelttim, hata kaydına yazdım. Bir de temiz kurulum testi var: README'deki adımları boş klasörde uygulayıp projenin kurulduğunu doğruluyor."
+> "161 birim ve entegrasyon testi, 144 kontrollük uçtan uca test var. Testler gerçek bir hata buldu: Türkçe 'İ' harfi küçük harfe çevrilmiyordu, 'HEPSİ' şıkkı yakalanmıyordu. Adım adım ayıklayıp düzelttim, hata kaydına yazdım. Bir de temiz kurulum testi var: README'deki adımları boş klasörde uygulayıp projenin kurulduğunu doğruluyor."
 
 📂 `scripts\birim-testleri-sonuc.txt`, `docs/hata-kaydi.md`
 

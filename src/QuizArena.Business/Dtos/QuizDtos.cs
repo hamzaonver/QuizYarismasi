@@ -21,6 +21,7 @@ public class QuestionInputDto
 {
     public QuestionType Type { get; set; } = QuestionType.MultipleChoice; // v1.1
     public string Text { get; set; } = string.Empty;
+    public string? ImagePath { get; set; } // v1.2: soru resmi (yüklendikten sonraki adres)
     public int TimeLimitSeconds { get; set; }
     public int Points { get; set; }
     public List<OptionInputDto> Options { get; set; } = new();
@@ -57,6 +58,7 @@ public class QuestionDto
     public int TimeLimitSeconds { get; set; }
     public int Points { get; set; }
     public QuestionType Type { get; set; } // v1.1
+    public string? ImagePath { get; set; } // v1.2
     public List<OptionDto> Options { get; set; } = new();
 }
 

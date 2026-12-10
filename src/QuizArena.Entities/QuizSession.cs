@@ -15,6 +15,9 @@ public class QuizSession : BaseEntity
     public SessionStatus Status { get; set; } = SessionStatus.Waiting;
     public int CurrentQuestionIndex { get; set; } = -1;    // -1 = daha başlamadı
 
+    // v1.2: Takım modu. 0 = kapalı, 2-4 = takım sayısı (öğretmen bekleme salonunda seçer)
+    public int TeamCount { get; set; }
+
     public DateTime? StartedAt { get; set; }
     // Hafta 9: Mevcut soru ne zaman ekrana geldi? Süre ve cevap hızı buna göre hesaplanıyor.
     // Saati öğrencinin tarayıcısından değil sunucudan alıyorum, öğrenci saatini değiştirip hile yapamasın.

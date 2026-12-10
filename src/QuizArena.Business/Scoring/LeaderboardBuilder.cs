@@ -1,4 +1,5 @@
 using QuizArena.Business.Dtos;
+using QuizArena.Business.Validation;
 using QuizArena.Entities;
 using QuizArena.Entities.Enums;
 
@@ -33,7 +34,8 @@ public static class LeaderboardBuilder
                 CorrectCount = visibleAnswers.Count(a => a.IsCorrect),
                 CorrectTimeMs = visibleAnswers.Where(a => a.IsCorrect).Sum(a => (long)a.ResponseTimeMs),
                 JoinedAt = p.JoinedAt,
-                Streak = StreakCalculator.Calculate(streakQuestions.Select(id => correctIds.Contains(id))).Current
+                Streak = StreakCalculator.Calculate(streakQuestions.Select(id => correctIds.Contains(id))).Current,
+                TeamNo = p.TeamNo // v1.2
             });
         }
 
@@ -55,7 +57,7 @@ public static class LeaderboardBuilder
     }
 
     // v1.1: Seriye sayılacak sorular: şu ana kadar sorulmuş, kapanmış (gizli değil) ve puanlı olanlar.
-    // Anket soruları seriyi ne artırır ne bozar.
+    // Anket soruları (v1.2: ve bilgi kartları) seriyi ne artırır ne bozar.
     public static List<int> GetStreakQuestionIds(QuizSession session, int? hiddenQuestionId)
     {
         if (session.Status == SessionStatus.Waiting || session.Quiz == null)
@@ -64,7 +66,7 @@ public static class LeaderboardBuilder
         return session.Quiz.Questions
             .OrderBy(q => q.OrderNo)
             .Take(session.CurrentQuestionIndex + 1)
-            .Where(q => q.Id != hiddenQuestionId && q.Type != QuestionType.Poll)
+            .Where(q => q.Id != hiddenQuestionId && QuestionTypeRules.IsScored(q.Type))
             .Select(q => q.Id)
             .ToList();
     }

@@ -48,6 +48,20 @@ public static class QuizValidator
         if (input.Points < QuizRules.MinPoints || input.Points > QuizRules.MaxPoints)
             errors.Add("Puan 0-5000 arasında olmalıdır.");
 
+        // v1.2: Soru resmi sadece bizim yükleme klasörümüzden olabilir (formdan başka adres gelmesin)
+        if (input.ImagePath != null && !ImageRules.IsValidStoredPath(input.ImagePath))
+            errors.Add("Geçersiz resim.");
+
+        // v1.2: Bilgi kartında şık ve puan yok; şık kurallarına bakmaya gerek yok
+        if (input.Type == QuestionType.InfoCard)
+        {
+            if (input.Points != 0)
+                errors.Add("Bilgi kartı puansızdır.");
+            if (GetFilledOptions(input.Options).Count > 0)
+                errors.Add("Bilgi kartında şık olmaz.");
+            return errors;
+        }
+
         // Boş bırakılan şık kutularını saymıyoruz
         var filled = GetFilledOptions(input.Options);
 
@@ -60,7 +74,15 @@ public static class QuizValidator
             }
         }
 
-        if (filled.Count < QuizRules.MinOptions)
+        if (input.Type == QuestionType.TypeAnswer)
+        {
+            // v1.2: Yazılı cevapta en az 1 kabul edilen cevap olmalı
+            if (filled.Count == 0)
+                errors.Add("En az bir kabul edilen cevap girilmelidir.");
+            if (filled.Any(o => o.Text!.Length > QuestionTypeRules.TypedAnswerMaxLength))
+                errors.Add("Kabul edilen cevap en fazla 100 karakter olabilir.");
+        }
+        else if (filled.Count < QuizRules.MinOptions)
             errors.Add("En az 2 şık girilmelidir.");
         if (filled.Count > QuizRules.MaxOptions)
             errors.Add("En fazla 6 şık girilebilir.");
@@ -73,6 +95,12 @@ public static class QuizValidator
                 errors.Add("Anket sorusunda doğru cevap işaretlenmez.");
             if (input.Points != 0)
                 errors.Add("Anket sorusu puansızdır.");
+        }
+        else if (input.Type == QuestionType.TypeAnswer)
+        {
+            // v1.2: kabul edilen cevapların hepsi doğrudur (Prepare işaretliyor)
+            if (correctCount != filled.Count)
+                errors.Add("Yazılı cevap sorusunda bütün kabul edilen cevaplar doğru sayılır.");
         }
         else
         {

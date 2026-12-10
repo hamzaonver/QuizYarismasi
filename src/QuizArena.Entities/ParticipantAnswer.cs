@@ -12,6 +12,9 @@ public class ParticipantAnswer : BaseEntity
     public int? SelectedOptionId { get; set; }  // FK -> AnswerOptions (süre biterse null)
     public AnswerOption? SelectedOption { get; set; }
 
+    // v1.2: Yazılı cevap sorusunda öğrencinin yazdığı metin (diğer türlerde null)
+    public string? AnswerText { get; set; }
+
     public bool IsCorrect { get; set; }
     public int ResponseTimeMs { get; set; }     // Ne kadar sürede cevapladı (puan hesabı için)
     public int PointsAwarded { get; set; }

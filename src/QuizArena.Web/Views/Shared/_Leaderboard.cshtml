@@ -9,7 +9,7 @@
     {
         <li class="@(row.Nickname == me ? "me" : "")">
             <span class="lb-rank">@(row.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => row.Rank + "." })</span>
-            <span class="lb-name">@row.Nickname</span>
+            <span class="lb-name">@(row.TeamNo != null ? TeamRules.Icon(row.TeamNo.Value) + " " : "")@row.Nickname</span>
             @if (row.Streak >= StreakCalculator.ShowFrom)
             {
                 @* v1.1: üst üste doğru serisi (ek puan yok, sadece motivasyon) *@

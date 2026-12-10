@@ -25,6 +25,7 @@ public static class DbInitializer
         if (await db.Users.AnyAsync())
         {
             await AddMixedActivitiesQuizAsync(db);
+            await AddVarietyQuizAsync(db); // v1.2
             return;
         }
 
@@ -142,6 +143,45 @@ public static class DbInitializer
 
         // v1.1: Karışık etkinlik quizi (Doğru/Yanlış + Anket)
         await AddMixedActivitiesQuizAsync(db);
+        // v1.2: Bilgi kartı, yazılı cevap ve resimli soru
+        await AddVarietyQuizAsync(db);
+    }
+
+    // v1.2: Bilgi kartı + resimli soru + yazılı cevap gösteren örnek quiz
+    public const string VarietyQuizTitle = "Karışık Etkinlikler 2: Şekiller ve Şehirler";
+
+    private static async Task AddVarietyQuizAsync(QuizArenaDbContext db)
+    {
+        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Email == "ogretmen@quizarena.test");
+        if (teacher == null || await db.Quizzes.AnyAsync(q => q.Title == VarietyQuizTitle))
+            return;
+
+        var quiz = new Quiz
+        {
+            TeacherId = teacher.Id,
+            Title = VarietyQuizTitle,
+            Description = "v1.2: bilgi kartı, resimli soru ve yazılı cevap. Takım modunda oynamayı deneyin!",
+            DefaultTimeLimitSeconds = 20,
+            IsPublished = true
+        };
+        var info = new Question { OrderNo = 1, Text = "Üçgenin 3 kenarı ve 3 köşesi vardır. Karenin 4 eşit kenarı vardır. Dairenin köşesi yoktur!", TimeLimitSeconds = 15, Points = 0, Type = QuestionType.InfoCard };
+        quiz.Questions.Add(info);
+        var shapes = CreateQuestion(2, "Resimde kaç tane üçgen var?", 20, 1, "2", "3", "4", "5");
+        shapes.ImagePath = "/img/ornek/sekiller.png"; // projeyle gelen örnek resim
+        quiz.Questions.Add(shapes);
+        var capital = CreateQuestion(3, "Türkiye'nin başkenti neresidir? (yazarak cevapla)", 25, 0, "Ankara");
+        capital.Type = QuestionType.TypeAnswer; // kabul edilen cevap: "Ankara" (büyük/küçük harf fark etmez)
+        quiz.Questions.Add(capital);
+        quiz.Questions.Add(CreateTrueFalse(4, "Dairenin köşesi vardır.", 10, false));
+        var colour = CreateQuestion(5, "Resimdeki sarı şekil hangisi? (yazarak cevapla)", 25, 0, "Kare", "Karedir");
+        colour.Type = QuestionType.TypeAnswer;
+        colour.ImagePath = "/img/ornek/sekiller.png";
+        foreach (var option in colour.Options)
+            option.IsCorrect = true; // yazılı cevapta bütün kabul edilen cevaplar doğru
+        quiz.Questions.Add(colour);
+
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
     }
 
     // v1.1: Yeni soru türlerini gösteren örnek quiz. Demo öğretmen varsa ve bu quiz yoksa eklenir.

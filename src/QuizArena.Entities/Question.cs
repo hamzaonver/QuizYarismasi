@@ -15,6 +15,9 @@ public class Question : BaseEntity
     // v1.1: Soru türü (çoktan seçmeli / doğru-yanlış / anket)
     public QuestionType Type { get; set; } = QuestionType.MultipleChoice;
 
+    // v1.2: Soruya eklenen resmin adresi (ör. /uploads/sorular/abc.png). Resim yoksa null.
+    public string? ImagePath { get; set; }
+
     public List<AnswerOption> Options { get; set; } = new();
     public List<ParticipantAnswer> Answers { get; set; } = new();
 }

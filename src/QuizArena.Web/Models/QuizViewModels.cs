@@ -43,6 +43,13 @@ public class QuestionFormViewModel
     [Display(Name = "Soru türü")]
     public QuestionType Type { get; set; } = QuestionType.MultipleChoice;
 
+    // v1.2: Soru resmi. Image = yeni yüklenen dosya, ImagePath = kayıtlı resmin adresi,
+    // RemoveImage = "resmi kaldır" kutusu
+    [Display(Name = "Resim (isteğe bağlı)")]
+    public IFormFile? Image { get; set; }
+    public string? ImagePath { get; set; }
+    public bool RemoveImage { get; set; }
+
     [Required(ErrorMessage = "Soru metni zorunludur.")]
     [StringLength(500, ErrorMessage = "Soru metni en fazla 500 karakter olabilir.")]
     [Display(Name = "Soru")]
@@ -74,6 +81,7 @@ public class QuestionFormViewModel
         var dto = new QuestionInputDto
         {
             Type = Type,
+            ImagePath = RemoveImage ? null : ImagePath,
             Text = Text,
             TimeLimitSeconds = TimeLimitSeconds,
             Points = Points
@@ -96,7 +104,8 @@ public class QuestionFormViewModel
             Text = question.Text,
             TimeLimitSeconds = question.TimeLimitSeconds,
             Points = question.Points,
-            Type = question.Type
+            Type = question.Type,
+            ImagePath = question.ImagePath
         };
 
         for (int i = 0; i < question.Options.Count; i++)

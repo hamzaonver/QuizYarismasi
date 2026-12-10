@@ -513,3 +513,6 @@ tests/TestResults/
 # Hafta 14: yayin paketi (scripts/yayin-paketi.bat ciktisi)
 yayin/
 scripts/temiz-kurulum-sonuc.txt
+
+# v1.2: öğretmenlerin yüklediği soru resimleri (depoya girmez)
+src/QuizArena.Web/wwwroot/uploads/

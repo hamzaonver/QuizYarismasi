@@ -5,10 +5,18 @@
     var letters = "ABCDEF";
     bool isTrueFalse = Model.Type == QuestionType.TrueFalse;
     bool isPoll = Model.Type == QuestionType.Poll;
+    bool isInfo = Model.Type == QuestionType.InfoCard;       // v1.2
+    bool isTyped = Model.Type == QuestionType.TypeAnswer;    // v1.2
+    bool noCorrect = isPoll || isTyped; // ankette doğru yok, yazılı cevapta hepsi doğru: işaret kutusu gizli
+    bool noPoints = isPoll || isInfo;
 
-    // Dolu şık sayısı kadar satır açık başlasın (en az 4)
+    // Dolu şık sayısı kadar satır açık başlasın (en az 4; yazılı cevapta en az 2)
     var lastFilled = Model.Options.FindLastIndex(o => !string.IsNullOrWhiteSpace(o));
-    var visibleCount = isTrueFalse ? 2 : Math.Max(4, lastFilled + 1);
+    var visibleCount = isTrueFalse ? 2 : Math.Max(isTyped ? 2 : 4, lastFilled + 1);
+    string optionsHint = isTrueFalse ? "(cümle doğruysa 'Doğru'yu, yanlışsa 'Yanlış'ı işaretle)"
+        : isPoll ? "(2-6 şık, doğru cevap yok)"
+        : isTyped ? "(öğrencinin yazabileceği doğru cevaplar; büyük/küçük harf ve noktalama fark etmez)"
+        : $"({QuizRules.MinOptions}-{QuizRules.MaxOptions} şık, tek doğru cevap)";
 }
 
 <nav aria-label="breadcrumb">
@@ -23,15 +31,17 @@
     <h1 class="page-title h3">@ViewData["Title"]</h1>
     <p class="page-subtitle">Önce soru türünü seç. Şıkları yaz ve doğru cevabın yanındaki yuvarlağı işaretle. Boş bıraktığın şıklar dikkate alınmaz.</p>
 
+    @* v1.2: enctype multipart: resim dosyası da gönderilebilsin *@
     <form asp-action="@(isNew ? "AddQuestion" : "EditQuestion")"
           asp-route-id="@Model.QuestionId"
           asp-route-quizId="@(isNew ? Model.QuizId : null)"
-          method="post" novalidate>
+          method="post" enctype="multipart/form-data" novalidate>
         <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
 
         <input type="hidden" asp-for="QuizId" />
         <input type="hidden" asp-for="QuizTitle" />
         <input type="hidden" asp-for="OrderNo" />
+        <input type="hidden" asp-for="ImagePath" />
 
         @* v1.1: Soru türü (Kahoot'taki soru türlerinden esinlenildi). JS olmasa da sunucu kuralları uygular. *@
         <fieldset class="mb-3">
@@ -50,36 +60,53 @@
         </fieldset>
 
         <div class="mb-3">
-            <label asp-for="Text" class="form-label fw-bold"></label>
-            <textarea asp-for="Text" class="form-control" rows="2" placeholder="Sorunu yaz..." autofocus></textarea>
+            <label asp-for="Text" class="form-label fw-bold" id="text-label">@(isInfo ? "Bilgi kartı metni" : "Soru")</label>
+            <textarea asp-for="Text" class="form-control" rows="2" placeholder="@(isInfo ? "Öğrencilere göstermek istediğin bilgi ya da ipucu..." : "Sorunu yaz...")" autofocus></textarea>
             <span asp-validation-for="Text" class="text-danger small"></span>
+        </div>
+
+        @* v1.2: Soru resmi *@
+        <div class="mb-3">
+            <label asp-for="Image" class="form-label fw-bold"></label>
+            @if (Model.ImagePath != null)
+            {
+                <div class="d-flex align-items-center gap-3 mb-2" id="current-image">
+                    <img src="@Model.ImagePath" alt="Sorunun şu anki resmi" class="question-image-thumb" />
+                    <div class="form-check">
+                        <input asp-for="RemoveImage" class="form-check-input" />
+                        <label asp-for="RemoveImage" class="form-check-label">Resmi kaldır</label>
+                    </div>
+                </div>
+            }
+            <input asp-for="Image" type="file" class="form-control" accept="image/png,image/jpeg,image/gif,image/webp" />
+            <span class="hint small">PNG, JPG, GIF ya da WEBP · en fazla 2 MB. Okuma bilmeyen küçükler için resimli soru çok işe yarar.</span>
         </div>
 
         <div class="row g-3 mb-3">
             <div class="col-6 col-md-3">
-                <label asp-for="TimeLimitSeconds" class="form-label"></label>
+                <label asp-for="TimeLimitSeconds" class="form-label" id="time-label">@(isInfo ? "Gösterim süresi (sn)" : "Süre (sn)")</label>
                 <input asp-for="TimeLimitSeconds" class="form-control" type="number"
                        min="@QuizRules.MinTime" max="@QuizRules.MaxTime" />
                 <span asp-validation-for="TimeLimitSeconds" class="text-danger small"></span>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-3" id="points-group">
                 <label asp-for="Points" class="form-label"></label>
                 <input asp-for="Points" class="form-control" type="number" step="100"
-                       min="@QuizRules.MinPoints" max="@QuizRules.MaxPoints" readonly="@isPoll" />
+                       min="@QuizRules.MinPoints" max="@QuizRules.MaxPoints" readonly="@noPoints" />
                 <span asp-validation-for="Points" class="text-danger small"></span>
-                <span class="hint small @(isPoll ? "" : "d-none")" id="poll-points-hint">Anket puansızdır.</span>
+                <span class="hint small @(noPoints ? "" : "d-none")" id="poll-points-hint">@(isInfo ? "Bilgi kartı puansızdır." : "Anket puansızdır.")</span>
             </div>
         </div>
 
-        <fieldset class="mb-3">
-            <legend class="form-label fw-bold fs-6">Şıklar <span class="hint fw-normal" id="options-hint">@(isTrueFalse ? "(cümle doğruysa 'Doğru'yu, yanlışsa 'Yanlış'ı işaretle)" : isPoll ? "(2-6 şık, doğru cevap yok)" : $"({QuizRules.MinOptions}-{QuizRules.MaxOptions} şık, tek doğru cevap)")</span></legend>
+        <fieldset class="mb-3 @(isInfo ? "d-none" : "")" id="options-section">
+            <legend class="form-label fw-bold fs-6"><span id="options-title">@(isTyped ? "Kabul edilen cevaplar" : "Şıklar")</span> <span class="hint fw-normal" id="options-hint">@optionsHint</span></legend>
 
-            <div id="option-rows" class="@(isPoll ? "no-correct" : "")">
+            <div id="option-rows" class="@(noCorrect ? "no-correct" : "")">
             @for (var i = 0; i < Model.Options.Count; i++)
             {
                 <div class="option-row @(i >= visibleCount ? "is-hidden" : "")">
-                    <span class="swatch opt-@(i + 1)">@letters[i]</span>
-                    <input asp-for="Options[i]" class="form-control" placeholder="Şık @letters[i]" maxlength="@QuizRules.OptionTextMaxLength"
+                    <span class="swatch opt-@(i + 1)">@(isTyped ? (i + 1).ToString() : letters[i].ToString())</span>
+                    <input asp-for="Options[i]" class="form-control" placeholder="@(isTyped ? $"Kabul edilen cevap {i + 1}" : $"Şık {letters[i]}")" maxlength="@QuizRules.OptionTextMaxLength"
                            readonly="@(isTrueFalse && i < 2)" />
                     <input type="radio" class="form-check-input" name="CorrectIndex" value="@i"
                            checked="@(Model.CorrectIndex == i)"
@@ -88,7 +115,7 @@
             }
             </div>
 
-            <button type="button" id="add-option" class="btn btn-link px-0 @(isTrueFalse ? "d-none" : "")">+ Şık ekle</button>
+            <button type="button" id="add-option" class="btn btn-link px-0 @(isTrueFalse ? "d-none" : "")">+ @(isTyped ? "Cevap" : "Şık") ekle</button>
         </fieldset>
 
         <div class="d-flex gap-2">

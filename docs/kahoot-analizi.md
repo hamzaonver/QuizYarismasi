@@ -16,9 +16,11 @@ Kahoot, sınıf içi quiz yarışmalarının en bilinen örneği. Projeyi bitird
 | Podium, lider tablosu | Sonunda ilk 3 | ✅ Hafta 11 | Zaten var |
 | Rapor | Soru bazında doğruluk | ✅ Hafta 12 (daha ayrıntılı: zorluk, en çok karıştırılan şık) | Zaten var |
 | AI ile soru oluşturma | Konudan soru üretme | ✅ Hafta 10 (doğrulama + öğretmen onayı) | Zaten var |
-| Puzzle (sıralama) | Şıkları doğru sıraya dizme | ❌ | ⏳ Sonraya: sürükle-bırak + yeni cevap modeli gerekir, "ufak ekleme" değil |
-| Type answer (yazılı cevap) | Kısa cevap yazma | ❌ | ⏳ Sonraya: yazım hatası toleransı ayrı bir iş |
-| Slider, word cloud, team mode | Sayı tahmini, kelime bulutu, takım | ❌ | ⏳ Sonraya |
+| Puzzle (sıralama) | Şıkları doğru sıraya dizme | ❌ | ⏳ Sonraya: sürükle-bırak + yeni cevap modeli gerekir |
+| Type answer (yazılı cevap) | Kısa cevap yazma | ✅ **v1.2** | [çeşitlilik v1.2](cesitlilik-v1.2.md) |
+| Slide (bilgi ekranı) | Sorular arasında bilgi | ✅ **v1.2** (Bilgi kartı) | [çeşitlilik v1.2](cesitlilik-v1.2.md) |
+| Team mode, resimli soru, nickname generator | Takım, görsel, takma ad önerisi | ✅ **v1.2** | [çeşitlilik v1.2](cesitlilik-v1.2.md) |
+| Slider, word cloud | Sayı tahmini, kelime bulutu | ❌ | ⏳ Sonraya |
 
 Bizde olup Kahoot'ta olmayanlar da var: **güç kartları** (50:50, +10 sn), **AI çıktısının kodla doğrulanması**, **en çok karıştırılan şık** analizi, yanlışa her zaman cesaretlendirici mesaj.
 

@@ -1,6 +1,6 @@
 # ER Diyagramı — QuizArena
 
-> Hafta 3 teslimi; Hafta 9 (`QuestionStartedAt`), Hafta 11 (`PowerCardUses`) ve v1.1 (`Questions.Type`) ile güncellendi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
+> Hafta 3 teslimi; Hafta 9 (`QuestionStartedAt`), Hafta 11 (`PowerCardUses`), v1.1 (`Questions.Type`) ve v1.2 (`ImagePath`, `AnswerText`, `TeamCount`, `TeamNo`) ile güncellendi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
 
 ```mermaid
 erDiagram
@@ -45,7 +45,8 @@ erDiagram
         int OrderNo
         int TimeLimitSeconds
         int Points
-        int Type "0 coktan secmeli, 1 dogru-yanlis, 2 anket"
+        int Type "0 coktan secmeli, 1 dogru-yanlis, 2 anket, 3 bilgi karti, 4 yazili cevap"
+        string ImagePath "v1.2 soru resmi"
         datetime CreatedAt
     }
     ANSWER_OPTIONS {
@@ -63,6 +64,7 @@ erDiagram
         string JoinCode UK
         int Status "0=Bekliyor 1=Aktif 2=Bitti"
         int CurrentQuestionIndex
+        int TeamCount "v1.2 0 = takım yok"
         datetime QuestionStartedAt "Hafta 9: soru süresi"
         datetime StartedAt
         datetime EndedAt
@@ -74,6 +76,7 @@ erDiagram
         int UserId FK "boş olabilir (misafir)"
         string Nickname "oturumda benzersiz"
         int TotalScore
+        int TeamNo "v1.2 takım (boş olabilir)"
         datetime JoinedAt
         datetime CreatedAt
     }
@@ -82,6 +85,7 @@ erDiagram
         int ParticipantId FK
         int QuestionId FK
         int SelectedOptionId FK "boş = süre doldu"
+        string AnswerText "v1.2 yazılı cevap"
         bool IsCorrect
         int ResponseTimeMs
         int PointsAwarded
@@ -143,7 +147,7 @@ Her tabloda yapay (surrogate) birincil anahtar `Id` (otomatik artan tamsayı) ku
 
 - `Users.Role IN (1, 2)`
 - `Quizzes.DefaultTimeLimitSeconds BETWEEN 5 AND 300`
-- `Questions.TimeLimitSeconds BETWEEN 5 AND 300`, `Questions.Points BETWEEN 0 AND 5000`, `Questions.Type IN (0, 1, 2)` (v1.1)
+- `Questions.TimeLimitSeconds BETWEEN 5 AND 300`, `Questions.Points BETWEEN 0 AND 5000`, `Questions.Type IN (0, 1, 2, 3, 4)` (v1.1/v1.2), `QuizSessions.TeamCount = 0 OR BETWEEN 2 AND 4`, `Participants.TeamNo IS NULL OR BETWEEN 1 AND 4` (v1.2)
 
 ## Normalizasyon
 

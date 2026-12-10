@@ -14,6 +14,9 @@ public class Participant : BaseEntity
     public int TotalScore { get; set; }
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 
+    // v1.2: Takım modunda hangi takımda (1-4). Takım modu kapalıysa null.
+    public int? TeamNo { get; set; }
+
     public List<ParticipantAnswer> Answers { get; set; } = new();
     public List<PowerCardUse> PowerCards { get; set; } = new(); // Hafta 11: kullandığı güç kartları
 }

@@ -95,6 +95,19 @@ public class SessionController : Controller
         return RedirectToAction("Host", new { id });
     }
 
+    // v1.2: Takım modu (bekleme salonunda). teamCount: 0 = kapalı, 2-4 takım
+    [HttpPost]
+    public async Task<IActionResult> SetTeams(int id, int teamCount)
+    {
+        var result = await _sessionService.SetTeamCountAsync(id, TeacherId, teamCount);
+        if (!result.Success)
+            return ShowError(result, id);
+
+        await _notifier.StateChangedAsync(id); // bekleyen öğrenciler takımlarını görsün
+        TempData["Success"] = teamCount == 0 ? "Takım modu kapatıldı." : $"Öğrenciler {teamCount} takıma dağıtıldı.";
+        return RedirectToAction("Host", new { id });
+    }
+
     [HttpPost]
     public async Task<IActionResult> Next(int id)
     {

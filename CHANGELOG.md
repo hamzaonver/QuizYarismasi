@@ -11,6 +11,26 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [1.2.0] — 10.12.2026 · Çeşitlilik: rozetler, bilgi kartı, yazılı cevap, takım modu, resimli soru
+
+Ayrıntı ve gerekçeler: [docs/cesitlilik-v1.2.md](docs/cesitlilik-v1.2.md)
+
+### Eklendi
+- **🏅 Rozetler:** oturum sonunda 7 rozet (Tam İsabet, Hızlı Parmak, Seri Ustası, Hiç Pes Etmedi, Yükselen Yıldız, Fikir Sahibi, Takım Ruhu). Öğrenci ekranında, öğretmen ekranında ve raporda görünür; puan vermez.
+- **📖 Bilgi kartı:** sorular arasında bilgi/ipucu ekranı. Cevap, puan ve güç kartı yok; hesaplara girmez.
+- **🎲 Takma ad önerici:** katılım formunda "🎲 Öner" (sıfat + hayvan, hepsi 20 karakterden kısa).
+- **✍️ Yazılı cevap:** birden çok kabul edilen cevap. Türkçe küçük harf, boşluk ve noktalama önemsiz. Kabul edilen cevaplar öğrenciye gönderilmez. Öğretmen soru kapanınca sınıfın en çok yazdıklarını görür; raporda "en çok yazılan yanlış cevap". 50:50 kartı kullanılamaz.
+- **👥 Takım modu:** bekleme salonunda 2–4 takım. Dengeli dağıtım; takım puanı üyelerin ortalaması. Takım tablosu öğretmen ve öğrenci ekranında, raporda takım tablosu.
+- **🖼️ Resimli soru:** PNG/JPG/GIF/WEBP, en fazla 2 MB. Tür ilk baytlardan kontrol edilir, SVG kabul edilmez, rastgele adla `wwwroot/uploads/sorular/` altına kaydedilir.
+- Uç noktalar: `POST /Student/AnswerText/{id}`, `GET /Student/SuggestNickname`, `POST /Session/SetTeams/{id}`. Lider tablosu JSON'una `team`, takım JSON'u `teams`.
+- Migration `V12_Cesitlilik` (+ CHECK kuralları); örnek veri "Karışık Etkinlikler 2" ve `img/ornek/sekiller.png`.
+- Testler: +43 xUnit (toplam 161: 124 birim + 37 entegrasyon); uçtan uca testte "15) v1.2" bölümü (toplam 144 kontrol).
+
+### Değişti
+- Cevap kaydetme ortak bir yardımcıya taşındı (`CheckCanAnswer` + `SaveAnswerAsync`); şıklı ve yazılı cevap aynı kuralları kullanıyor.
+- Seri ve rapor "puanlı soru" kuralını (`QuestionTypeRules.IsScored`) kullanıyor: anket ve bilgi kartı hariç.
+- Sürüm `1.2.0`.
+
 ## [1.1.0] — 09.12.2026 · Kahoot'tan esinlenen etkinlikler
 
 Final sürümün (1.0.0) üzerine, Kahoot referans alınarak çeşitlilik için 3 etkinlik eklendi. Ayrıntı ve gerekçeler: [docs/kahoot-analizi.md](docs/kahoot-analizi.md)

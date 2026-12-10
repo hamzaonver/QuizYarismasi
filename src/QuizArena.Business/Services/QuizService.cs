@@ -181,7 +181,8 @@ public class QuizService
                 Text = q.Text,
                 TimeLimitSeconds = q.TimeLimitSeconds,
                 Points = q.Points,
-                Type = q.Type // v1.1
+                Type = q.Type, // v1.1
+                ImagePath = q.ImagePath // v1.2: kopya aynı resim dosyasını kullanır
             };
             foreach (var o in q.Options)
             {
@@ -242,6 +243,7 @@ public class QuizService
             TimeLimitSeconds = input.TimeLimitSeconds,
             Points = input.Points,
             Type = input.Type,
+            ImagePath = input.ImagePath, // v1.2
             Options = CreateOptions(input.Options)
         };
 
@@ -272,6 +274,7 @@ public class QuizService
 
         question.Text = input.Text.Trim();
         question.Type = input.Type;
+        question.ImagePath = input.ImagePath; // v1.2 (null = resim kaldırıldı)
         question.TimeLimitSeconds = input.TimeLimitSeconds;
         question.Points = input.Points;
 
@@ -388,7 +391,8 @@ public class QuizService
             Text = question.Text,
             TimeLimitSeconds = question.TimeLimitSeconds,
             Points = question.Points,
-            Type = question.Type
+            Type = question.Type,
+            ImagePath = question.ImagePath
         };
         foreach (var o in question.Options.OrderBy(x => x.OrderNo))
         {

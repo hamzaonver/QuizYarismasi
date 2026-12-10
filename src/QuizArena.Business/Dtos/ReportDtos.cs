@@ -31,6 +31,8 @@ public class SessionReportDto
 
     // v1.1: Anket soruları ayrı gösteriliyor (doğru cevapları yok, başarıya katılmıyor)
     public List<PollReportDto> Polls { get; set; } = new();
+    // v1.2: Takım tablosu (takım modu açıksa)
+    public List<TeamEntryDto> Teams { get; set; } = new();
 
     public List<string> Summary { get; set; } = new();  // kısa yorum cümleleri
     public List<string> DataNotes { get; set; } = new(); // eksik veri uyarıları
@@ -49,7 +51,8 @@ public class QuestionReportDto
     public string Difficulty { get; set; } = string.Empty; // Kolay / Orta / Zor
     public string CorrectOptionText { get; set; } = string.Empty;
     public List<OptionStatDto> Options { get; set; } = new();
-    public string? CommonMistake { get; set; }   // en çok seçilen yanlış şık (kavram yanılgısı ipucu)
+    public string? CommonMistake { get; set; }   // en çok seçilen yanlış şık (kavram yanılgısı ipucu); v1.2: en çok yazılan yanlış cevap
+    public bool IsTypeAnswer { get; set; }       // v1.2
 }
 
 // v1.1: Anket sorusunun sonucu (hangi şıkkı kaç kişi seçti)
@@ -83,4 +86,7 @@ public class StudentReportDto
     public double SuccessPercent { get; set; }
     public double AverageResponseSeconds { get; set; }
     public string Level { get; set; } = string.Empty; // Çok iyi / İyi / Gelişiyor / Desteklenmeli
+    public int ParticipantId { get; set; }            // v1.2 (rozetleri eşleştirmek için)
+    public string? TeamName { get; set; }             // v1.2
+    public List<BadgeDto> Badges { get; set; } = new(); // v1.2
 }

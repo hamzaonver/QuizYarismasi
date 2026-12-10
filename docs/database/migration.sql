@@ -204,3 +204,113 @@ VALUES ('20261209202255_V11_SoruTurleri', '8.0.11');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+
+ALTER TABLE "QuizSessions" ADD "TeamCount" INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE "Questions" ADD "ImagePath" TEXT NULL;
+
+ALTER TABLE "Participants" ADD "TeamNo" INTEGER NULL;
+
+ALTER TABLE "ParticipantAnswers" ADD "AnswerText" TEXT NULL;
+
+CREATE TABLE "ef_temp_Questions" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Questions" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "ImagePath" TEXT NULL,
+    "OrderNo" INTEGER NOT NULL,
+    "Points" INTEGER NOT NULL,
+    "QuizId" INTEGER NOT NULL,
+    "Text" TEXT NOT NULL,
+    "TimeLimitSeconds" INTEGER NOT NULL,
+    "Type" INTEGER NOT NULL,
+    CONSTRAINT "CK_Questions_Points" CHECK ("Points" BETWEEN 0 AND 5000),
+    CONSTRAINT "CK_Questions_TimeLimit" CHECK ("TimeLimitSeconds" BETWEEN 5 AND 300),
+    CONSTRAINT "CK_Questions_Type" CHECK ("Type" IN (0, 1, 2, 3, 4)),
+    CONSTRAINT "FK_Questions_Quizzes_QuizId" FOREIGN KEY ("QuizId") REFERENCES "Quizzes" ("Id") ON DELETE CASCADE
+);
+
+INSERT INTO "ef_temp_Questions" ("Id", "CreatedAt", "ImagePath", "OrderNo", "Points", "QuizId", "Text", "TimeLimitSeconds", "Type")
+SELECT "Id", "CreatedAt", "ImagePath", "OrderNo", "Points", "QuizId", "Text", "TimeLimitSeconds", "Type"
+FROM "Questions";
+
+CREATE TABLE "ef_temp_QuizSessions" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_QuizSessions" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "CurrentQuestionIndex" INTEGER NOT NULL,
+    "EndedAt" TEXT NULL,
+    "HostId" INTEGER NOT NULL,
+    "JoinCode" TEXT NOT NULL,
+    "QuestionStartedAt" TEXT NULL,
+    "QuizId" INTEGER NOT NULL,
+    "StartedAt" TEXT NULL,
+    "Status" INTEGER NOT NULL,
+    "TeamCount" INTEGER NOT NULL,
+    CONSTRAINT "CK_QuizSessions_TeamCount" CHECK ("TeamCount" = 0 OR "TeamCount" BETWEEN 2 AND 4),
+    CONSTRAINT "FK_QuizSessions_Quizzes_QuizId" FOREIGN KEY ("QuizId") REFERENCES "Quizzes" ("Id") ON DELETE RESTRICT,
+    CONSTRAINT "FK_QuizSessions_Users_HostId" FOREIGN KEY ("HostId") REFERENCES "Users" ("Id") ON DELETE RESTRICT
+);
+
+INSERT INTO "ef_temp_QuizSessions" ("Id", "CreatedAt", "CurrentQuestionIndex", "EndedAt", "HostId", "JoinCode", "QuestionStartedAt", "QuizId", "StartedAt", "Status", "TeamCount")
+SELECT "Id", "CreatedAt", "CurrentQuestionIndex", "EndedAt", "HostId", "JoinCode", "QuestionStartedAt", "QuizId", "StartedAt", "Status", "TeamCount"
+FROM "QuizSessions";
+
+CREATE TABLE "ef_temp_Participants" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Participants" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "JoinedAt" TEXT NOT NULL,
+    "Nickname" TEXT NOT NULL,
+    "SessionId" INTEGER NOT NULL,
+    "TeamNo" INTEGER NULL,
+    "TotalScore" INTEGER NOT NULL,
+    "UserId" INTEGER NULL,
+    CONSTRAINT "CK_Participants_TeamNo" CHECK ("TeamNo" IS NULL OR "TeamNo" BETWEEN 1 AND 4),
+    CONSTRAINT "FK_Participants_QuizSessions_SessionId" FOREIGN KEY ("SessionId") REFERENCES "QuizSessions" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_Participants_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE SET NULL
+);
+
+INSERT INTO "ef_temp_Participants" ("Id", "CreatedAt", "JoinedAt", "Nickname", "SessionId", "TeamNo", "TotalScore", "UserId")
+SELECT "Id", "CreatedAt", "JoinedAt", "Nickname", "SessionId", "TeamNo", "TotalScore", "UserId"
+FROM "Participants";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+
+DROP TABLE "Questions";
+
+ALTER TABLE "ef_temp_Questions" RENAME TO "Questions";
+
+DROP TABLE "QuizSessions";
+
+ALTER TABLE "ef_temp_QuizSessions" RENAME TO "QuizSessions";
+
+DROP TABLE "Participants";
+
+ALTER TABLE "ef_temp_Participants" RENAME TO "Participants";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+
+CREATE INDEX "IX_Questions_QuizId_OrderNo" ON "Questions" ("QuizId", "OrderNo");
+
+CREATE INDEX "IX_QuizSessions_HostId" ON "QuizSessions" ("HostId");
+
+CREATE UNIQUE INDEX "IX_QuizSessions_JoinCode" ON "QuizSessions" ("JoinCode");
+
+CREATE INDEX "IX_QuizSessions_QuizId" ON "QuizSessions" ("QuizId");
+
+CREATE UNIQUE INDEX "IX_Participants_SessionId_Nickname" ON "Participants" ("SessionId", "Nickname");
+
+CREATE INDEX "IX_Participants_UserId" ON "Participants" ("UserId");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261210102133_V12_Cesitlilik', '8.0.11');
+
+COMMIT;
+

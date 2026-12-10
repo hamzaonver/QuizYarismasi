@@ -20,6 +20,11 @@
         <h1 class="h4 fw-bold mb-1">@Model.QuizTitle</h1>
         <p class="text-muted mb-0">
             Takma adın: <strong>@Model.MyNickname</strong> · Puanın: <strong id="my-score">@Model.MyTotalScore</strong>
+            @if (Model.MyTeamNo != null)
+            {
+                @* v1.2: takım modu *@
+                <span> · <strong id="my-team" class="team-tag team-@Model.MyTeamNo">@TeamRules.Icon(Model.MyTeamNo.Value) @TeamRules.Name(Model.MyTeamNo.Value)</strong></span>
+            }
             @if (Model.Status != SessionStatus.Waiting)
             {
                 <span> · Sıran: <strong id="my-rank">@Model.MyRank</strong> / @Model.ParticipantCount</span>
@@ -53,7 +58,7 @@
             else if (r.Answered)
             {
                 <p class="fw-bold mb-1">💪 @r.QuestionNo. soruda olmadı, sorun değil! Bir sonrakinde yaparsın.</p>
-                <p class="small mb-0">Doğru cevap: @r.CorrectOptionText</p>
+                <p class="small mb-0">@(r.IsTypeAnswer && r.MyChoiceText != null ? $"Senin cevabın: {r.MyChoiceText} · " : "")Doğru cevap: @r.CorrectOptionText</p>
             }
             else
             {
@@ -69,25 +74,40 @@
             <div class="waiting-dots mb-3"><span></span><span></span><span></span></div>
             <h2 class="h4 fw-bold">Bekleme salonundasın</h2>
             <p class="text-muted mb-0">Öğretmen oturumu başlatınca sorular burada görünecek.</p>
+            @if (Model.MyTeamNo != null)
+            {
+                <p class="fs-5 fw-bold mt-3 mb-0">Takımın: @TeamRules.Icon(Model.MyTeamNo.Value) @TeamRules.Name(Model.MyTeamNo.Value)</p>
+            }
             <p class="mt-3 mb-0"><span class="badge bg-secondary fs-6" id="participant-count">@Model.ParticipantCount</span> kişi katıldı</p>
         </div>
     }
     else if (Model.Status == SessionStatus.Active && Model.CurrentQuestion != null)
     {
         var q = Model.CurrentQuestion;
-        bool answered = Model.MyAnswerIndex != null;
-        bool canAnswer = !answered && q.RemainingSeconds > 0;
+        bool answered = Model.MyAnswerIndex != null || Model.MyTypedAnswer != null; // v1.2: yazılı cevapta şık yok
+        bool canAnswer = !answered && q.RemainingSeconds > 0 && !q.IsInfoCard;
         <div class="qa-card">
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <p class="text-muted fw-bold mb-0">Soru @q.OrderNo / @Model.QuestionCount · @(q.IsPoll ? "puansız" : $"★ {q.Points} puan")</p>
+                <p class="text-muted fw-bold mb-0">@(q.IsInfoCard ? "Bilgi kartı" : "Soru") @q.OrderNo / @Model.QuestionCount · @(q.IsPoll || q.IsInfoCard ? "puansız" : $"★ {q.Points} puan")</p>
                 <span class="countdown-pill">⏱ <span id="countdown">@q.RemainingSeconds</span> sn</span>
             </div>
             @if (q.Type != QuestionType.MultipleChoice)
             {
                 @* v1.1: soru türü rozeti (sadece tür; doğru cevap bilgisi yok) *@
-                <span class="type-badge type-@((int)q.Type) mb-2" id="question-type">@QuestionTypeRules.Icon(q.Type) @(q.IsPoll ? "Anket: doğru cevap yok, fikrini söyle!" : "Doğru mu, yanlış mı?")</span>
+                <span class="type-badge type-@((int)q.Type) mb-2" id="question-type">@QuestionTypeRules.Icon(q.Type) @(q.Type switch
+                {
+                    QuestionType.Poll => "Anket: doğru cevap yok, fikrini söyle!",
+                    QuestionType.InfoCard => "Bilgi kartı: oku ve hatırla!",
+                    QuestionType.TypeAnswer => "Cevabı yaz!",
+                    _ => "Doğru mu, yanlış mı?"
+                })</span>
             }
             <p class="fs-4 fw-bold mb-3">@q.Text</p>
+            @if (q.ImagePath != null)
+            {
+                @* v1.2: soru resmi *@
+                <img src="@q.ImagePath" alt="Soruyla ilgili resim" class="question-image mb-3" id="question-image" />
+            }
 
             @* Hafta 11: Güç kartları *@
             @if (Model.ActiveCardText != null)
@@ -110,6 +130,29 @@
                 </div>
             }
 
+            @if (q.IsInfoCard)
+            {
+                @* v1.2: Bilgi kartı: cevap yok, sadece oku *@
+                <p class="text-center fw-bold mt-2 mb-0" id="info-card-note">📖 Bu bir bilgi kartı. Oku, öğretmen sonraki soruya geçince devam edeceğiz.</p>
+            }
+            else if (q.IsTypeAnswer)
+            {
+                @* v1.2: Yazılı cevap. Kabul edilen cevaplar (doğru cevaplar) öğrenciye GÖNDERİLMİYOR; sunucu karşılaştırıyor. *@
+                <form asp-action="AnswerText" asp-route-id="@Model.SessionId" method="post" id="answer-form" autocomplete="off">
+                    <div class="input-group input-group-lg">
+                        <input type="text" name="answerText" class="form-control" maxlength="@QuestionTypeRules.TypedAnswerMaxLength"
+                               placeholder="Cevabını yaz..." aria-label="Cevabın" value="@Model.MyTypedAnswer"
+                               disabled="@(!canAnswer)" autofocus="@canAnswer" id="typed-answer" />
+                        <button type="submit" class="btn btn-primary fw-bold" disabled="@(!canAnswer)">Gönder</button>
+                    </div>
+                </form>
+                @if (canAnswer)
+                {
+                    <p class="key-hint text-center mt-2 mb-0">Büyük/küçük harf ve noktalama önemli değil.</p>
+                }
+            }
+            else
+            {
             @* Öğrenciye sadece şık metinleri geliyor, doğru cevap bilgisi gönderilmiyor.
                Hafta 9: Her şık bir buton. Basınca form sunucuya gider, kontroller orada yapılır. *@
             <form asp-action="Answer" asp-route-id="@Model.SessionId" method="post" id="answer-form">
@@ -137,12 +180,13 @@
                 @* Hafta 14: klavyeyle de cevap verilebilir *@
                 <p class="key-hint text-center mt-2 mb-0">İpucu: klavyede <strong>1-@q.Options.Count</strong> ya da <strong>A-@letters[q.Options.Count - 1]</strong> tuşlarıyla da cevap verebilirsin.</p>
             }
+            }
 
             @if (answered)
             {
                 <p class="text-center fw-bold mt-3 mb-0">✅ Cevabın alındı! Öğretmen sonraki soruya geçince sonucu göreceksin.</p>
             }
-            else
+            else if (!q.IsInfoCard)
             {
                 <p class="text-center fw-bold mt-3 mb-0 @(canAnswer ? "d-none" : "")" id="time-up" role="status">⏰ Süre doldu! Sonraki soruyu bekle.</p>
             }
@@ -153,6 +197,13 @@
             <h2 class="h6 fw-bold mb-2">🏆 İlk @SessionRules.LeaderboardTopCount</h2>
             <partial name="_Leaderboard" model="Model.TopPlayers" view-data='new ViewDataDictionary(ViewData) { { "MyNickname", Model.MyNickname }, { "Max", SessionRules.LeaderboardTopCount } }' />
         </div>
+        @if (Model.Teams.Count > 0)
+        {
+            <div class="qa-card mt-3">
+                <h2 class="h6 fw-bold mb-2">👥 Takımlar</h2>
+                <partial name="_Teams" model="Model.Teams" view-data='new ViewDataDictionary(ViewData) { { "MyTeamNo", Model.MyTeamNo } }' />
+            </div>
+        }
     }
     else
     {
@@ -176,7 +227,28 @@
             <p class="text-muted mb-0">
                 @(Model.MyRank >= 1 && Model.MyRank <= 3 ? "Muhteşemsin, kürsüdesin! 🎉" : "Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟")
             </p>
+            @if (Model.MyBadges.Count > 0)
+            {
+                @* v1.2: kazandığı rozetler *@
+                <div class="badge-list mt-3" id="my-badges">
+                    @foreach (var badge in Model.MyBadges)
+                    {
+                        <div class="badge-item" title="@badge.Description">
+                            <span class="badge-icon" aria-hidden="true">@badge.Icon</span>
+                            <span class="badge-name">@badge.Name</span>
+                            <span class="badge-desc">@badge.Description</span>
+                        </div>
+                    }
+                </div>
+            }
         </div>
+        @if (Model.Teams.Count > 0)
+        {
+            <div class="qa-card mt-3">
+                <h2 class="h6 fw-bold mb-2">👥 Takımlar</h2>
+                <partial name="_Teams" model="Model.Teams" view-data='new ViewDataDictionary(ViewData) { { "MyTeamNo", Model.MyTeamNo } }' />
+            </div>
+        }
         @if (Model.TopPlayers.Count > 0)
         {
             <div class="qa-card mt-3">
@@ -220,7 +292,7 @@
             // Süre bitince şıkları ve kartları kilitle (asıl kontrol yine sunucuda),
             // biraz sonra lider tablosunu yenile (soru kapandı, puanlar açıldı)
             startCountdown("countdown", @(Model.CurrentQuestion?.RemainingSeconds ?? 0), function () {
-                document.querySelectorAll("#answer-form button, #power-cards button").forEach(function (b) { b.disabled = true; });
+                document.querySelectorAll("#answer-form button, #answer-form input, #power-cards button").forEach(function (b) { b.disabled = true; });
                 const timeUp = document.getElementById("time-up");
                 if (timeUp) timeUp.classList.remove("d-none");
                 if (document.getElementById("answer-form")) {

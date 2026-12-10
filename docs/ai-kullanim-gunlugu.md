@@ -18,3 +18,4 @@ Günlük ve ilerleme raporları **hafta hafta** [rapor-ve-ai-gunlugu/](rapor-ve-
 | 14 | [hafta-14](rapor-ve-ai-gunlugu/hafta-14/) |
 | 15 | [hafta-15](rapor-ve-ai-gunlugu/hafta-15/) |
 | v1.1 | [v1.1](rapor-ve-ai-gunlugu/v1.1/) · [Kahoot analizi](kahoot-analizi.md) |
+| v1.2 | [v1.2](rapor-ve-ai-gunlugu/v1.2/) · [Çeşitlilik](cesitlilik-v1.2.md) |

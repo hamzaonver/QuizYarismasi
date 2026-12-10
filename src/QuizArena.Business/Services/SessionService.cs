@@ -102,7 +102,8 @@ public class SessionService
             AnsweredCount = CountAnswersForCurrentQuestion(session),
             CreatedAt = session.CreatedAt,
             StartedAt = session.StartedAt,
-            EndedAt = session.EndedAt
+            EndedAt = session.EndedAt,
+            TeamCount = session.TeamCount // v1.2
         };
 
         foreach (var p in session.Participants.OrderBy(p => p.JoinedAt))
@@ -112,7 +113,8 @@ public class SessionService
                 Id = p.Id,
                 Nickname = p.Nickname,
                 JoinedAt = p.JoinedAt,
-                TotalScore = p.TotalScore
+                TotalScore = p.TotalScore,
+                TeamNo = p.TeamNo // v1.2
             });
         }
 
@@ -131,7 +133,18 @@ public class SessionService
                 double left = GetCloseLimitSeconds(session, question) - GetElapsedSeconds(session);
                 dto.CloseInSeconds = Math.Max(0, (int)Math.Ceiling(left));
             }
-            else
+            else if (question.Type == QuestionType.TypeAnswer)
+            {
+                // v1.2: Yazılı cevap kapandı: kabul edilen cevaplar ve sınıfın en çok yazdıkları
+                var answers = GetAnswersForQuestion(session, question.Id);
+                dto.AcceptedAnswers = question.Options.OrderBy(o => o.OrderNo).Select(o => o.Text).ToList();
+                dto.TopTypedAnswers = answers
+                    .Where(a => !string.IsNullOrWhiteSpace(a.AnswerText))
+                    .GroupBy(a => QuestionTypeRules.NormalizeTyped(a.AnswerText))
+                    .Select(g => new TypedAnswerStatDto { Text = g.First().AnswerText!.Trim(), Count = g.Count(), IsCorrect = g.First().IsCorrect })
+                    .OrderByDescending(x => x.Count).Take(5).ToList();
+            }
+            else if (question.Type != QuestionType.InfoCard)
             {
                 var options = question.Options.OrderBy(o => o.OrderNo).ToList();
                 var answers = GetAnswersForQuestion(session, question.Id);
@@ -146,6 +159,19 @@ public class SessionService
 
         // Hafta 11: Lider tablosu (öğretmen ekranında canlı gösteriliyor)
         dto.Leaderboard = LeaderboardBuilder.Build(session, hiddenQuestionId);
+        // v1.2: Takım tablosu (aynı gizleme kuralıyla)
+        dto.Teams = TeamRules.Build(session, dto.Leaderboard);
+        // v1.2: Oturum bitince rozetler
+        if (session.Status == SessionStatus.Finished)
+        {
+            var report = SessionReportBuilder.Build(session);
+            foreach (var badge in BadgeCalculator.All)
+            {
+                var names = report.Students.Where(s => s.Badges.Any(b => b.Code == badge.Code)).Select(s => s.Nickname).ToList();
+                if (names.Count > 0)
+                    dto.BadgeWinners.Add(new BadgeWinnerDto { Badge = badge, Nicknames = names });
+            }
+        }
 
         return Result<SessionHostDto>.Ok(dto);
     }
@@ -302,7 +328,9 @@ public class SessionService
         {
             UserId = studentId, // katılımcıyı giriş yapan öğrenciye bağlıyorum
             Nickname = nickname,
-            JoinedAt = DateTime.UtcNow
+            JoinedAt = DateTime.UtcNow,
+            // v1.2: takım modu açıksa en az kişili takıma
+            TeamNo = session.TeamCount > 0 ? TeamRules.PickTeamForNewcomer(session.Participants, session.TeamCount) : null
         });
 
         try
@@ -340,7 +368,8 @@ public class SessionService
             MyNickname = me.Nickname,
             ParticipantCount = session.Participants.Count,
             CurrentQuestion = GetCurrentQuestion(session), // doğru cevap içermiyor
-            MyTotalScore = me.TotalScore
+            MyTotalScore = me.TotalScore,
+            MyTeamNo = me.TeamNo // v1.2
         };
 
         // Hafta 9: Mevcut soruya cevap verdiyse hangi şıkkı seçtiğini göster (tekrar cevap veremez)
@@ -355,6 +384,7 @@ public class SessionService
             {
                 int index = options.FindIndex(o => o.Id == myAnswer.SelectedOptionId);
                 dto.MyAnswerIndex = index >= 0 ? index : null;
+                dto.MyTypedAnswer = myAnswer.AnswerText; // v1.2 (yazılı cevapta)
             }
 
             // Hafta 11: Bu soruda kullandığı kart
@@ -371,7 +401,7 @@ public class SessionService
             // Kart kullanılabilir mi? Cevap vermemiş, süresi bitmemiş ve bu soruda kart kullanmamış olmalı
             // v1.1: Anket sorusunda puan olmadığı için kart da yok
             dto.CanUsePowerCard = myAnswer == null && cardHere == null && GetRemainingForParticipant(session, current, me) > 0
-                                  && current.Type != QuestionType.Poll;
+                                  && QuestionTypeRules.IsScored(current.Type); // v1.2: bilgi kartında da yok
 
             // Soru açıkken bu sorunun puanı tabloda ve öğrencinin puanında gizli
             if (!IsQuestionClosed(session, current))
@@ -405,6 +435,9 @@ public class SessionService
         dto.MyStreak = streak.Current;
         dto.MyBestStreak = streak.Best;
 
+        // v1.2: Takım tablosu
+        dto.Teams = TeamRules.Build(session, board);
+
         // Hafta 12: Oturum bitince öğrenciye kendi kısa özeti ("8 sorudan 6'sını bildin")
         if (session.Status == SessionStatus.Finished)
         {
@@ -414,6 +447,7 @@ public class SessionService
             {
                 dto.MyCorrectCount = mine.CorrectCount;
                 dto.AskedQuestionCount = report.ScoredQuestionCount; // v1.1: anketler hariç
+                dto.MyBadges = mine.Badges; // v1.2
             }
         }
 
@@ -421,7 +455,9 @@ public class SessionService
         int previousIndex = session.Status == SessionStatus.Finished
             ? session.CurrentQuestionIndex
             : session.CurrentQuestionIndex - 1;
-        if (session.Status != SessionStatus.Waiting && previousIndex >= 0 && previousIndex < questions.Count)
+        // v1.2: Önceki "soru" bilgi kartıysa gösterilecek sonuç yok
+        if (session.Status != SessionStatus.Waiting && previousIndex >= 0 && previousIndex < questions.Count
+            && questions[previousIndex].Type != QuestionType.InfoCard)
         {
             var previous = questions[previousIndex];
             var answer = me.Answers.FirstOrDefault(a => a.QuestionId == previous.Id);
@@ -435,10 +471,17 @@ public class SessionService
                 Points = answer?.PointsAwarded ?? 0,
                 CorrectOptionText = correct?.Text ?? "",
                 Doubled = doubled,
-                IsPoll = previous.Type == QuestionType.Poll
+                IsPoll = previous.Type == QuestionType.Poll,
+                IsTypeAnswer = previous.Type == QuestionType.TypeAnswer
             };
             if (answer != null && dto.PreviousResult.IsPoll)
                 dto.PreviousResult.MyChoiceText = previous.Options.FirstOrDefault(o => o.Id == answer.SelectedOptionId)?.Text;
+            if (dto.PreviousResult.IsTypeAnswer)
+            {
+                // v1.2: kabul edilen bütün cevaplar ve öğrencinin yazdığı (soru kapandı, göstermek güvenli)
+                dto.PreviousResult.CorrectOptionText = string.Join(" / ", previous.Options.OrderBy(o => o.OrderNo).Select(o => o.Text));
+                dto.PreviousResult.MyChoiceText = answer?.AnswerText;
+            }
             if (answer != null && answer.IsCorrect)
             {
                 // Puanın ne kadarı hız bonusundan geldi? Aynı formülle tekrar hesaplıyorum.
@@ -455,51 +498,100 @@ public class SessionService
     public async Task<Result<AnswerSubmitResultDto>> SubmitAnswerAsync(int sessionId, int studentId, int optionIndex)
     {
         var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
-        if (session == null)
-            return Result<AnswerSubmitResultDto>.Fail("Oturum bulunamadı.", ErrorType.NotFound);
+        var (me, question, error) = CheckCanAnswer(session, studentId);
+        if (error != null)
+            return error;
 
-        var me = session.Participants.FirstOrDefault(p => p.UserId == studentId);
-        if (me == null)
-            return Result<AnswerSubmitResultDto>.Fail("Bu oturuma katılmadınız.", ErrorType.Forbidden);
-
-        // Kural 1: sadece devam eden oturumda cevap verilir
-        var question = GetCurrentQuestionEntity(session);
-        if (question == null)
-            return Result<AnswerSubmitResultDto>.Fail("Şu an cevaplanacak bir soru yok.");
-
-        // Kural 2: bir soruya sadece bir kez cevap verilir
-        if (me.Answers.Any(a => a.QuestionId == question.Id))
-            return Result<AnswerSubmitResultDto>.Fail("Bu soruyu zaten cevapladın.");
+        // v1.2: bilgi kartına cevap verilmez, yazılı cevap ayrı adresten gelir
+        if (question!.Type == QuestionType.TypeAnswer)
+            return Result<AnswerSubmitResultDto>.Fail("Bu soruya cevabı yazarak vermelisin.");
 
         // Kural 3: seçilen şık gerçekten bu sorunun şıkkı olmalı
         var options = question.Options.OrderBy(o => o.OrderNo).ToList();
         if (optionIndex < 0 || optionIndex >= options.Count)
             return Result<AnswerSubmitResultDto>.Fail("Geçersiz şık seçildi.");
 
-        // Kural 4: süre bittiyse cevap kabul edilmez (küçük bir ağ gecikmesi payı var)
-        // Hafta 11: +Süre kartı kullandıysa süresi 10 saniye daha uzun
-        double elapsedSeconds = GetElapsedSeconds(session);
-        int myLimit = question.TimeLimitSeconds + (HasCard(me, question.Id, PowerCardType.ExtraTime) ? SessionRules.ExtraTimeSeconds : 0);
-        if (elapsedSeconds > myLimit + SessionRules.AnswerGraceSeconds)
-            return Result<AnswerSubmitResultDto>.Fail("Süre doldu, cevabın kaydedilmedi.");
-
         // Hafta 11: 50:50 ile elenen şık seçilemez
-        if (HasCard(me, question.Id, PowerCardType.FiftyFifty) &&
-            PowerCardRules.GetFiftyFiftyHiddenIndexes(options, me.Id, question.Id).Contains(optionIndex))
+        if (HasCard(me!, question.Id, PowerCardType.FiftyFifty) &&
+            PowerCardRules.GetFiftyFiftyHiddenIndexes(options, me!.Id, question.Id).Contains(optionIndex))
             return Result<AnswerSubmitResultDto>.Fail("Bu şık 50:50 kartıyla elendi, başka bir şık seç.");
 
         var selected = options[optionIndex];
+        return await SaveAnswerAsync(session!, me!, question, selected.Id, selected.IsCorrect, null);
+    }
+
+    // v1.2: Yazılı cevap sorusuna cevap. Yazılan metin kabul edilen cevaplarla karşılaştırılır
+    // (Türkçe küçük harf, baştaki/sondaki boşluk ve noktalama önemsiz).
+    public async Task<Result<AnswerSubmitResultDto>> SubmitTextAnswerAsync(int sessionId, int studentId, string? answerText)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        var (me, question, error) = CheckCanAnswer(session, studentId);
+        if (error != null)
+            return error;
+
+        if (question!.Type != QuestionType.TypeAnswer)
+            return Result<AnswerSubmitResultDto>.Fail("Bu soruda şıklardan birini seçmelisin.");
+
+        string text = (answerText ?? "").Trim();
+        if (text.Length == 0)
+            return Result<AnswerSubmitResultDto>.Fail("Cevabını yazmadın.");
+        if (text.Length > QuestionTypeRules.TypedAnswerMaxLength)
+            return Result<AnswerSubmitResultDto>.Fail("Cevap en fazla 100 karakter olabilir.");
+
+        var accepted = question.Options.OrderBy(o => o.OrderNo).ToList();
+        int match = QuestionTypeRules.MatchTypedAnswer(text, accepted.Select(o => o.Text).ToList());
+        int? optionId = match >= 0 ? accepted[match].Id : null; // doğruysa hangi kabul edilen cevapla eşleşti
+        return await SaveAnswerAsync(session!, me!, question, optionId, match >= 0, text);
+    }
+
+    // Kural 1, 2 ve 4: oturum ve soru uygun mu, daha önce cevap verdi mi, süre doldu mu?
+    private (Participant? Me, Question? Question, Result<AnswerSubmitResultDto>? Error) CheckCanAnswer(QuizSession? session, int studentId)
+    {
+        if (session == null)
+            return (null, null, Result<AnswerSubmitResultDto>.Fail("Oturum bulunamadı.", ErrorType.NotFound));
+
+        var me = session.Participants.FirstOrDefault(p => p.UserId == studentId);
+        if (me == null)
+            return (null, null, Result<AnswerSubmitResultDto>.Fail("Bu oturuma katılmadınız.", ErrorType.Forbidden));
+
+        // Kural 1: sadece devam eden oturumda cevap verilir
+        var question = GetCurrentQuestionEntity(session);
+        if (question == null)
+            return (me, null, Result<AnswerSubmitResultDto>.Fail("Şu an cevaplanacak bir soru yok."));
+        if (question.Type == QuestionType.InfoCard)
+            return (me, question, Result<AnswerSubmitResultDto>.Fail("Bu bir bilgi kartı, cevap gerekmiyor."));
+
+        // Kural 2: bir soruya sadece bir kez cevap verilir
+        if (me.Answers.Any(a => a.QuestionId == question.Id))
+            return (me, question, Result<AnswerSubmitResultDto>.Fail("Bu soruyu zaten cevapladın."));
+
+        // Kural 4: süre bittiyse cevap kabul edilmez (küçük bir ağ gecikmesi payı var)
+        // Hafta 11: +Süre kartı kullandıysa süresi 10 saniye daha uzun
+        int myLimit = question.TimeLimitSeconds + (HasCard(me, question.Id, PowerCardType.ExtraTime) ? SessionRules.ExtraTimeSeconds : 0);
+        if (GetElapsedSeconds(session) > myLimit + SessionRules.AnswerGraceSeconds)
+            return (me, question, Result<AnswerSubmitResultDto>.Fail("Süre doldu, cevabın kaydedilmedi."));
+
+        return (me, question, null);
+    }
+
+    // Cevabı puanıyla birlikte kaydeder (şıklı ve yazılı cevap için ortak)
+    private async Task<Result<AnswerSubmitResultDto>> SaveAnswerAsync(QuizSession session, Participant me, Question question,
+                                                                      int? selectedOptionId, bool isCorrect, string? answerText)
+    {
+        double elapsedSeconds = GetElapsedSeconds(session);
+        int myLimit = question.TimeLimitSeconds + (HasCard(me, question.Id, PowerCardType.ExtraTime) ? SessionRules.ExtraTimeSeconds : 0);
         int responseTimeMs = (int)(Math.Min(elapsedSeconds, myLimit) * 1000);
 
         // Hafta 11: Süre bonuslu puan (Hafta 9'da doğruysa sorunun puanının tamamı veriliyordu)
         bool doublePoints = HasCard(me, question.Id, PowerCardType.DoublePoints);
-        int points = ScoreCalculator.Calculate(selected.IsCorrect, question.Points, question.TimeLimitSeconds, responseTimeMs, doublePoints).Total;
+        int points = ScoreCalculator.Calculate(isCorrect, question.Points, question.TimeLimitSeconds, responseTimeMs, doublePoints).Total;
 
         me.Answers.Add(new ParticipantAnswer
         {
             QuestionId = question.Id,
-            SelectedOptionId = selected.Id,
-            IsCorrect = selected.IsCorrect,
+            SelectedOptionId = selectedOptionId,
+            IsCorrect = isCorrect,
+            AnswerText = answerText,
             ResponseTimeMs = responseTimeMs,
             PointsAwarded = points,
             AnsweredAt = DateTime.UtcNow
@@ -526,6 +618,26 @@ public class SessionService
         if (result.QuestionClosed)
             result.Leaderboard = LeaderboardBuilder.Build(session, null);
         return Result<AnswerSubmitResultDto>.Ok(result);
+    }
+
+    // v1.2: Takım modu. Sadece bekleme salonunda değiştirilebilir; 0 = kapalı, 2-4 takım.
+    // Herkes katılım sırasına göre takımlara yeniden dağıtılır.
+    public async Task<Result> SetTeamCountAsync(int sessionId, int teacherId, int teamCount)
+    {
+        var session = await _sessionRepository.GetWithDetailsAsync(sessionId);
+        var check = CheckHost(session, teacherId);
+        if (!check.Success)
+            return check;
+
+        if (session!.Status != SessionStatus.Waiting)
+            return Result.Fail("Takım modu sadece oturum başlamadan değiştirilebilir.");
+        if (!TeamRules.IsValidTeamCount(teamCount))
+            return Result.Fail("Takım sayısı 2, 3 ya da 4 olmalıdır (0 = takım yok).");
+
+        session.TeamCount = teamCount;
+        TeamRules.Reassign(session.Participants, teamCount);
+        await _sessionRepository.SaveAsync();
+        return Result.Ok();
     }
 
     // Hafta 11: Öğrenci mevcut soruda bir güç kartı kullanır
@@ -567,6 +679,11 @@ public class SessionService
         // v1.1 Kural: anket sorusunda puan yok, kart da kullanılmaz
         if (question.Type == QuestionType.Poll)
             return Result.Fail("Anket sorularında puan olmadığı için güç kartı kullanılmaz.");
+        // v1.2: bilgi kartı soru değil; yazılı cevapta elenecek şık yok
+        if (question.Type == QuestionType.InfoCard)
+            return Result.Fail("Bilgi kartında güç kartı kullanılmaz.");
+        if (cardType == PowerCardType.FiftyFifty && question.Type == QuestionType.TypeAnswer)
+            return Result.Fail("50:50 kartı yazılı cevap sorularında kullanılamaz.");
 
         // Kural 7: 2 şıklı soruda 50:50 olmaz (cevabı direkt verir)
         if (cardType == PowerCardType.FiftyFifty && question.Options.Count < SessionRules.MinOptionsForFiftyFifty)
@@ -657,8 +774,13 @@ public class SessionService
             TimeLimitSeconds = question.TimeLimitSeconds,
             Points = question.Points,
             RemainingSeconds = Math.Max(0, Math.Min(remaining, question.TimeLimitSeconds)),
-            Type = question.Type // v1.1 (sadece tür; doğru cevap yok)
+            Type = question.Type, // v1.1 (sadece tür; doğru cevap yok)
+            ImagePath = question.ImagePath // v1.2
         };
+        // v1.2: Yazılı cevapta şıklar = kabul edilen cevaplar, yani DOĞRU CEVAP. Asla gönderilmez!
+        // Bilgi kartında zaten şık yok.
+        if (question.Type == QuestionType.TypeAnswer || question.Type == QuestionType.InfoCard)
+            return dto;
         foreach (var option in question.Options.OrderBy(o => o.OrderNo))
         {
             dto.Options.Add(option.Text); // sadece metin, IsCorrect yok
@@ -727,6 +849,9 @@ public class SessionService
     // Soru kapandı mı? Süre bittiyse ya da herkes cevap verdiyse kapanır.
     private bool IsQuestionClosed(QuizSession session, Question question)
     {
+        // v1.2: Bilgi kartında cevap yok; gizlenecek bir şey olmadığı için hep "kapalı"
+        if (question.Type == QuestionType.InfoCard)
+            return true;
         bool timeIsUp = GetElapsedSeconds(session) >= GetCloseLimitSeconds(session, question);
         bool everyoneAnswered = session.Participants.Count > 0 &&
                                 CountAnswersForCurrentQuestion(session) >= session.Participants.Count;

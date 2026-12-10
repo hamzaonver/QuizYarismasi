@@ -1,4 +1,5 @@
 using QuizArena.Business.Dtos;
+using QuizArena.Business.Validation;
 using QuizArena.Business.Scoring;
 using QuizArena.Entities;
 using QuizArena.Entities.Enums;
@@ -16,6 +17,8 @@ namespace QuizArena.Business.Analysis;
 //  - Cevap süresi ortalaması sadece cevap verenlerden hesaplanıyor (boş bırakanın süresi yok).
 //  - v1.1: Anket sorularının doğru cevabı yok; başarıya, zorluğa ve öğrenci sonuçlarına katılmıyor,
 //    raporda ayrı bir bölümde "sınıf ne düşünüyor" olarak gösteriliyor.
+//  - v1.2: Bilgi kartları soru değil; hiçbir hesaba girmiyor. Yazılı cevapta "en çok seçilen yanlış şık"
+//    yerine "en çok yazılan yanlış cevap" gösteriliyor. Takım tablosu ve rozetler de burada hesaplanıyor.
 public static class SessionReportBuilder
 {
     // Zorluk sınırları (doğru oranına göre)
@@ -51,7 +54,7 @@ public static class SessionReportBuilder
         report.AskedQuestionCount = Math.Max(asked, 0);
         var allAsked = questions.Take(report.AskedQuestionCount).ToList();
         // v1.1: puanlı sorular ve anketler ayrı
-        var askedQuestions = allAsked.Where(q => q.Type != QuestionType.Poll).ToList();
+        var askedQuestions = allAsked.Where(q => QuestionTypeRules.IsScored(q.Type)).ToList(); // v1.2: bilgi kartı da hariç
         var pollQuestions = allAsked.Where(q => q.Type == QuestionType.Poll).ToList();
         report.ScoredQuestionCount = askedQuestions.Count;
 
@@ -77,7 +80,10 @@ public static class SessionReportBuilder
                 CorrectCount = answers.Count(a => a.IsCorrect),
                 WrongCount = answers.Count(a => !a.IsCorrect),
                 BlankCount = Math.Max(0, participants.Count - answers.Count),
-                CorrectOptionText = options.FirstOrDefault(o => o.IsCorrect)?.Text ?? "",
+                CorrectOptionText = q.Type == QuestionType.TypeAnswer
+                    ? string.Join(" / ", options.Select(o => o.Text)) // v1.2: kabul edilen bütün cevaplar
+                    : options.FirstOrDefault(o => o.IsCorrect)?.Text ?? "",
+                IsTypeAnswer = q.Type == QuestionType.TypeAnswer,
                 AverageResponseSeconds = answers.Count > 0 ? Round(answers.Average(a => a.ResponseTimeMs) / 1000.0) : 0
             };
             row.CorrectPercent = Percent(row.CorrectCount, participants.Count);
@@ -100,6 +106,16 @@ public static class SessionReportBuilder
             var mistake = row.Options.Where(o => !o.IsCorrect && o.Count > 0).OrderByDescending(o => o.Count).FirstOrDefault();
             if (mistake != null && mistake.Count >= 2)
                 row.CommonMistake = $"{mistake.Letter}) {mistake.Text} ({mistake.Count} kişi)";
+
+            // v1.2: Yazılı cevapta en çok yazılan yanlış cevap (aynı cevabın farklı yazılışları birleşiyor)
+            if (q.Type == QuestionType.TypeAnswer)
+            {
+                var wrongTyped = answers.Where(a => !a.IsCorrect && !string.IsNullOrWhiteSpace(a.AnswerText))
+                    .GroupBy(a => QuestionTypeRules.NormalizeTyped(a.AnswerText))
+                    .OrderByDescending(g => g.Count()).FirstOrDefault();
+                if (wrongTyped != null && wrongTyped.Count() >= 2)
+                    row.CommonMistake = $"\"{wrongTyped.First().AnswerText!.Trim()}\" ({wrongTyped.Count()} kişi)";
+            }
 
             report.Questions.Add(row);
         }
@@ -145,6 +161,12 @@ public static class SessionReportBuilder
         // ---------- Öğrenci bazında ----------
         var askedIds = askedQuestions.Select(q => q.Id).ToHashSet();
         var board = LeaderboardBuilder.Build(session, null); // sıralama Hafta 11'deki kuralla aynı
+
+        // v1.2: Takımlar ve rozetler
+        report.Teams = TeamRules.Build(session, board);
+        var winningTeams = report.Teams.Where(t => t.Rank == 1 && t.MemberCount > 0).Select(t => t.TeamNo).ToList();
+        var badges = BadgeCalculator.Calculate(participants, askedQuestions, pollQuestions, winningTeams);
+
         foreach (var entry in board)
         {
             var p = participants.First(x => x.Id == entry.ParticipantId);
@@ -157,7 +179,10 @@ public static class SessionReportBuilder
                 CorrectCount = answers.Count(a => a.IsCorrect),
                 WrongCount = answers.Count(a => !a.IsCorrect),
                 BlankCount = Math.Max(0, askedQuestions.Count - answers.Count),
-                AverageResponseSeconds = answers.Count > 0 ? Round(answers.Average(a => a.ResponseTimeMs) / 1000.0) : 0
+                AverageResponseSeconds = answers.Count > 0 ? Round(answers.Average(a => a.ResponseTimeMs) / 1000.0) : 0,
+                ParticipantId = p.Id,
+                TeamName = p.TeamNo != null ? TeamRules.Name(p.TeamNo.Value) : null,
+                Badges = badges[p.Id]
             };
             student.SuccessPercent = Percent(student.CorrectCount, askedQuestions.Count);
             student.Level = LevelLabel(student.SuccessPercent);

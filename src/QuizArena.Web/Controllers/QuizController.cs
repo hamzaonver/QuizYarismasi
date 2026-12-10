@@ -14,10 +14,12 @@ namespace QuizArena.Web.Controllers;
 public class QuizController : Controller
 {
     private readonly QuizService _quizService;
+    private readonly IWebHostEnvironment _environment; // v1.2: resimleri wwwroot altına kaydetmek için
 
-    public QuizController(QuizService quizService)
+    public QuizController(QuizService quizService, IWebHostEnvironment environment)
     {
         _quizService = quizService;
+        _environment = environment;
     }
 
     // Giriş yapan öğretmenin Id'si (çerezden okunuyor)
@@ -164,8 +166,8 @@ public class QuizController : Controller
             model.Options.Add(QuestionTypeRules.TrueText);
             model.Options.Add(QuestionTypeRules.FalseText);
         }
-        if (model.Type == QuestionType.Poll)
-            model.Points = 0;
+        if (model.Type == QuestionType.Poll || model.Type == QuestionType.InfoCard)
+            model.Points = 0; // anket ve bilgi kartı puansız
         model.FillEmptyOptions();
         return View("QuestionForm", model);
     }
@@ -177,6 +179,8 @@ public class QuizController : Controller
         model.FillEmptyOptions();
         FixTypeError();
         if (!ModelState.IsValid)
+            return View("QuestionForm", model);
+        if (!await SaveUploadedImageAsync(model))
             return View("QuestionForm", model);
 
         var result = await _quizService.AddQuestionAsync(quizId, TeacherId, model.ToDto());
@@ -217,6 +221,8 @@ public class QuizController : Controller
         model.FillEmptyOptions();
         FixTypeError();
         if (!ModelState.IsValid)
+            return View("QuestionForm", model);
+        if (!await SaveUploadedImageAsync(model))
             return View("QuestionForm", model);
 
         var result = await _quizService.UpdateQuestionAsync(id, TeacherId, model.ToDto());
@@ -275,6 +281,37 @@ public class QuizController : Controller
     {
         foreach (var error in result.Errors)
             ModelState.AddModelError("", error);
+    }
+
+    // v1.2: Formda yeni resim seçildiyse kontrol edip wwwroot/uploads/sorular altına kaydeder.
+    // Dosyanın türünü adından değil ilk baytlarından buluyorum (ImageRules). Dosya adını da kullanmıyorum,
+    // rastgele bir ad veriyorum: "../../" gibi adlarla başka klasöre yazılamasın.
+    private async Task<bool> SaveUploadedImageAsync(QuestionFormViewModel model)
+    {
+        if (model.Image == null || model.Image.Length == 0)
+            return true; // yeni resim yok, eskisi (ImagePath) aynen kalır
+
+        var header = new byte[12];
+        int read;
+        using (var stream = model.Image.OpenReadStream())
+            read = await stream.ReadAsync(header, 0, header.Length);
+
+        string? error = ImageRules.Validate(model.Image.Length, header.Take(read).ToArray());
+        if (error != null)
+        {
+            ModelState.AddModelError("", error);
+            return false;
+        }
+
+        string path = ImageRules.NewStoredPath(ImageRules.DetectExtension(header)!);
+        string fullPath = Path.Combine(_environment.WebRootPath, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using (var file = System.IO.File.Create(fullPath))
+            await model.Image.CopyToAsync(file);
+
+        model.ImagePath = path;
+        model.RemoveImage = false;
+        return true;
     }
 
     // v1.1: Formdan uydurma bir tür (ör. 7) gelirse ASP.NET İngilizce bir hata koyuyor ve

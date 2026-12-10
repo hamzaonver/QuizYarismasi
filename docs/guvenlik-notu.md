@@ -25,6 +25,8 @@
 | **Hafta 14** · Tıklama hırsızlığı (clickjacking), tür tahmini, bilgi sızıntısı | Güvenlik başlıkları: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; Production'da HSTS ve genel hata sayfası, demo bilgileri gizli | `Infrastructure/SecurityHeadersMiddleware.cs`, `Program.cs` |
 | **Hafta 14** · Üçüncü tarafa veri gitmesi (KVKK) | Yazı tipi Google Fonts yerine kendi sunucumuzda: öğrencinin IP adresi dışarıya gitmiyor | `wwwroot/lib/nunito/` |
 | **v1.1** · Formu değiştirerek kural dışı soru kaydetme (Doğru/Yanlış'a başka şık, ankete puan, uydurma tür) | Sunucu türe göre düzeltiyor (`Prepare`) ve doğruluyor; tür veritabanında CHECK ile sınırlı. Öğrenciye sadece tür gidiyor, doğru şık bilgisi yine yok | `QuestionTypeRules`, `QuizValidator`, `CK_Questions_Type` |
+| **v1.2** · Zararlı dosya yükleme (resim gibi görünen script, SVG içinde JavaScript, `../` ile başka klasöre yazma), formdan uydurma resim adresi | Tür dosyanın ilk baytlarından kontrol ediliyor (PNG/JPG/GIF/WEBP), SVG yok, 2 MB sınırı, rastgele dosya adı, adres deseni kontrolü; `nosniff` başlığı (Hafta 14) tarayıcının türü tahmin etmesini engelliyor | `ImageRules`, `QuizController.SaveUploadedImageAsync` |
+| **v1.2** · Yazılı cevapta doğru cevabın sızması | Kabul edilen cevaplar öğrenciye giden veride hiç yok (şık listesi boş); karşılaştırma sunucuda | `SessionService.GetCurrentQuestion`, `SubmitTextAnswerAsync` |
 
 ## Bilinen sınırlamalar / sonraki adımlar
 

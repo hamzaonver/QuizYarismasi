@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using QuizArena.Business.Dtos;
+using QuizArena.Business.Scoring;
 
 namespace QuizArena.Web.Hubs;
 
@@ -45,7 +46,7 @@ public class SessionNotifier
     // Hafta 11: Sadece sıra, takma ad ve puan gönderiliyor (kimin hangi şıkkı seçtiği gitmiyor)
     public Task LeaderboardChangedAsync(int sessionId, List<LeaderboardEntryDto> board)
     {
-        var rows = board.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak }).ToList(); // v1.1
+        var rows = board.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak, team = r.TeamNo != null ? TeamRules.Icon(r.TeamNo.Value) : null }).ToList(); // v1.1, v1.2: takım
         return SendAsync(sessionId, "LeaderboardChanged", rows);
     }
 

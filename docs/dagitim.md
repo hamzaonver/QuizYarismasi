@@ -18,7 +18,7 @@
 4. Bilgisayarın IP adresini öğren (`ipconfig` → IPv4, ör. `192.168.1.25`). Öğrenciler telefondan `http://192.168.1.25:5000` adresine girer.
 5. Windows Güvenlik Duvarı ilk açılışta izin sorarsa **Özel ağlar** için izin ver.
 
-Veritabanı `veri\quizarena.db` dosyasında tutulur. **Yedek almak** için site kapalıyken bu dosyayı kopyalamak yeterli.
+Veritabanı `veri\quizarena.db` dosyasında tutulur. **Yedek almak** için site kapalıyken bu dosyayı kopyalamak yeterli. v1.2: öğretmenlerin yüklediği soru resimleri `wwwroot\uploads\sorular\` klasöründe; onu da yedekle.
 
 ## C. Sunucuya dağıtım (genel adımlar)
 
@@ -44,6 +44,7 @@ QUIZARENA_AI_API_KEY="<varsa-anahtar>"     # yoksa AI demo modunda çalışır
 - [ ] `Auth__TeacherInviteCode` ayarlandı (boşsa kimse öğretmen olarak kayıt olamaz)
 - [ ] Gizli anahtarlar sadece ortam değişkeninde; `appsettings.json`'da ve GitHub'da **yok**
 - [ ] Veritabanı dosyasının klasörüne yazma izni var; düzenli yedek alınıyor
+- [ ] v1.2: `wwwroot/uploads/sorular/` klasörüne yazma izni var ve yedekleniyor (soru resimleri)
 - [ ] HTTPS açık (proxy üzerinde); HSTS Production'da kendiliğinden açılıyor
 - [ ] Proxy **WebSocket**'i geçiriyor (Nginx: `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). Geçirmezse site çalışır ama 3 sn'lik yedek moda düşer.
 - [ ] `/saglik` adresi `Healthy` dönüyor (izleme aracına bu adres verilebilir)

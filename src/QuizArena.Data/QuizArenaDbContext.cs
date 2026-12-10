@@ -60,9 +60,10 @@ public class QuizArenaDbContext : DbContext
                 t.HasCheckConstraint("CK_Questions_TimeLimit", "\"TimeLimitSeconds\" BETWEEN 5 AND 300");
                 t.HasCheckConstraint("CK_Questions_Points", "\"Points\" BETWEEN 0 AND 5000");
                 // v1.1: sadece tanımlı soru türleri (0 = çoktan seçmeli, 1 = doğru/yanlış, 2 = anket)
-                t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2)");
+                t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2, 3, 4)"); // v1.2: 3 bilgi kartı, 4 yazılı cevap
             });
             e.Property(q => q.Text).IsRequired().HasMaxLength(500);
+            e.Property(q => q.ImagePath).HasMaxLength(200); // v1.2
 
             // Quiz (1) - Soru (N). Quiz silinince soruları da silinir.
             e.HasOne(q => q.Quiz)
@@ -91,7 +92,8 @@ public class QuizArenaDbContext : DbContext
         // ---------- QuizSessions ----------
         modelBuilder.Entity<QuizSession>(e =>
         {
-            e.ToTable("QuizSessions");
+            // v1.2: takım sayısı 0 (kapalı) ya da 2-4
+            e.ToTable("QuizSessions", t => t.HasCheckConstraint("CK_QuizSessions_TeamCount", "\"TeamCount\" = 0 OR \"TeamCount\" BETWEEN 2 AND 4"));
             e.Property(s => s.JoinCode).IsRequired().HasMaxLength(8);
 
             // Oturumu (sonucu) olan quiz silinemez
@@ -111,7 +113,7 @@ public class QuizArenaDbContext : DbContext
         // ---------- Participants (Oturum - Kullanıcı N-N) ----------
         modelBuilder.Entity<Participant>(e =>
         {
-            e.ToTable("Participants");
+            e.ToTable("Participants", t => t.HasCheckConstraint("CK_Participants_TeamNo", "\"TeamNo\" IS NULL OR \"TeamNo\" BETWEEN 1 AND 4")); // v1.2
             e.Property(p => p.Nickname).IsRequired().HasMaxLength(30);
 
             e.HasOne(p => p.Session)
@@ -134,6 +136,7 @@ public class QuizArenaDbContext : DbContext
         modelBuilder.Entity<ParticipantAnswer>(e =>
         {
             e.ToTable("ParticipantAnswers");
+            e.Property(a => a.AnswerText).HasMaxLength(100); // v1.2: yazılı cevap
 
             e.HasOne(a => a.Participant)
              .WithMany(p => p.Answers)

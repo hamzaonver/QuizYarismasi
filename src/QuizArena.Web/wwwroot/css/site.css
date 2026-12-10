@@ -292,3 +292,27 @@ main:focus { outline: none; }
 .seg-poll { background: var(--qa-primary); }
 #poll-results .bar-row { grid-template-columns: minmax(120px, 220px) 1fr 110px; }
 @media print { .seg-poll { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* ===== v1.2: Bilgi kartı, yazılı cevap, resimli soru, takımlar, rozetler ===== */
+.type-badge.type-3 { background: #ede9fe; color: #5b21b6; }
+.type-badge.type-4 { background: #dcfce7; color: #166534; }
+.question-image { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 14px; object-fit: contain; background: #fff; }
+.question-image-thumb { max-width: 160px; max-height: 110px; border-radius: 10px; border: 1px solid #e4def2; object-fit: contain; background: #fff; }
+#typed-answer { font-weight: 700; }
+.typed-answers { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.typed-answers li { background: #fef2f2; color: #991b1b; border-radius: 999px; padding: .2rem .75rem; font-weight: 700; font-size: .9rem; }
+.typed-answers li.correct { background: #dcfce7; color: #166534; }
+.typed-answers .option-count { background: rgba(0,0,0,.08); }
+.team-tag.team-1 { color: #b91c1c; } .team-tag.team-2 { color: #1d4ed8; } .team-tag.team-3 { color: #15803d; } .team-tag.team-4 { color: #c2410c; }
+.team-board li.team-1 { border-left: 5px solid #e11d48; } .team-board li.team-2 { border-left: 5px solid #2563eb; }
+.team-board li.team-3 { border-left: 5px solid #16a34a; } .team-board li.team-4 { border-left: 5px solid #ea580c; }
+.badge-list { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.badge-item { display: flex; flex-direction: column; align-items: center; width: 120px; padding: .6rem .4rem; border-radius: 14px; background: #fff7ed; border: 2px solid #fed7aa; }
+.badge-icon { font-size: 1.8rem; line-height: 1.1; }
+.badge-name { font-weight: 800; font-size: .9rem; }
+.badge-desc { font-size: .72rem; color: var(--qa-muted); text-align: center; }
+.badge-cell span { font-size: 1.15rem; margin-right: .15rem; }
+@media (prefers-reduced-motion: no-preference) {
+    .badge-item { animation: streak-pop .5s ease-out both; }
+    .badge-item:nth-child(2) { animation-delay: .15s; } .badge-item:nth-child(3) { animation-delay: .3s; } .badge-item:nth-child(4) { animation-delay: .45s; }
+}

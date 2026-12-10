@@ -67,6 +67,9 @@ namespace QuizArena.Data.Migrations
                     b.Property<int>("SessionId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("TeamNo")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("TotalScore")
                         .HasColumnType("INTEGER");
 
@@ -80,7 +83,10 @@ namespace QuizArena.Data.Migrations
                     b.HasIndex("SessionId", "Nickname")
                         .IsUnique();
 
-                    b.ToTable("Participants", (string)null);
+                    b.ToTable("Participants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Participants_TeamNo", "\"TeamNo\" IS NULL OR \"TeamNo\" BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("QuizArena.Entities.ParticipantAnswer", b =>
@@ -88,6 +94,10 @@ namespace QuizArena.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("AnswerText")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("AnsweredAt")
                         .HasColumnType("TEXT");
@@ -171,6 +181,10 @@ namespace QuizArena.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OrderNo")
                         .HasColumnType("INTEGER");
 
@@ -201,7 +215,7 @@ namespace QuizArena.Data.Migrations
 
                             t.HasCheckConstraint("CK_Questions_TimeLimit", "\"TimeLimitSeconds\" BETWEEN 5 AND 300");
 
-                            t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2, 3, 4)");
                         });
                 });
 
@@ -280,6 +294,9 @@ namespace QuizArena.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("TeamCount")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HostId");
@@ -289,7 +306,10 @@ namespace QuizArena.Data.Migrations
 
                     b.HasIndex("QuizId");
 
-                    b.ToTable("QuizSessions", (string)null);
+                    b.ToTable("QuizSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_QuizSessions_TeamCount", "\"TeamCount\" = 0 OR \"TeamCount\" BETWEEN 2 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("QuizArena.Entities.User", b =>

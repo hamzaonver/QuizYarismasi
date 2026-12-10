@@ -1,7 +1,7 @@
 # QuizArena — Sınıf İçi Oyunlaştırılmış Quiz Yarışması
 
 > Bilgisayar Uygulamaları I · Proje P60 · Bingöl Üniversitesi Bilgisayar Programcılığı
-> Hazırlayan: **Hamza Önver** (251161043) · Güncel sürüm: **v1.1.0** (final v1.0.0 + Kahoot'tan esinlenen etkinlikler) · [Sürüm geçmişi](CHANGELOG.md)
+> Hazırlayan: **Hamza Önver** (251161043) · Güncel sürüm: **v1.2.0** (final v1.0.0 + Kahoot'tan esinlenen etkinlikler + çeşitlilik) · [Sürüm geçmişi](CHANGELOG.md)
 
 Öğretmenin quiz hazırlayıp (isterse yapay zekâ yardımıyla) sınıfta canlı yarışma başlattığı, öğrencilerin telefonlarından 6 haneli kodla katılıp süreye karşı yarıştığı web uygulaması. Amaç: çocukları **yarışarak öğrenmeye teşvik etmek**. Yanlışa eksi puan yok, her cevaptan sonra cesaretlendirici bir geri bildirim var.
 
@@ -12,12 +12,15 @@
 | | |
 |---|---|
 | 👩‍🏫 **Quiz hazırlama** | 2–6 şıklı sorular, süre ve puan, sıralama, yayınlama, kopyalama |
-| 🎲 **Soru türleri (v1.1)** | **Çoktan seçmeli**, **⚖️ Doğru / Yanlış** (şıklar hazır) ve **📊 Anket** (doğru cevap ve puan yok, sınıfın fikri). [Kahoot analizi](docs/kahoot-analizi.md) |
+| 🎲 **Soru türleri** | **Çoktan seçmeli**, **⚖️ Doğru / Yanlış**, **📊 Anket** (v1.1), **✍️ Yazılı cevap** ve **📖 Bilgi kartı** (v1.2); her soruya **🖼️ resim** eklenebilir. [Kahoot analizi](docs/kahoot-analizi.md) · [Çeşitlilik v1.2](docs/cesitlilik-v1.2.md) |
 | 🤖 **Yapay zekâ ile soru üretimi** | Konu yaz → sorular gelir → kod kontrol eder (çift doğru şık, "hepsi/hiçbiri" vb. elenir) → öğretmen seçer. Anahtar yoksa demo modu |
 | ⚡ **Gerçek zamanlı yarışma** | WebSocket (SignalR): katılım, soru geçişi, cevap sayacı anında; bağlantı koparsa kendisi yeniden bağlanır |
 | 🏆 **Puan ve lider tablosu** | Doğru cevap yarı puan + hız bonusu; canlı lider tablosu; sonunda kürsü |
 | 🃏 **Güç kartları** | 2x Puan, 50:50, +10 saniye (her biri oturumda bir kez) |
 | 🔥 **Cevap serisi (v1.1)** | Üst üste doğrular 🔥 ile gösterilir; ek puan vermez (alttaki öğrenciler küsmesin) |
+| 👥 **Takım modu (v1.2)** | 2–4 takım, dengeli dağıtım; takım puanı üyelerin ortalaması |
+| 🏅 **Rozetler (v1.2)** | Oturum sonunda 7 rozet (Tam İsabet, Hızlı Parmak, Hiç Pes Etmedi, Yükselen Yıldız…); kürsüye çıkamayan da ödül alır |
+| 🎲 **Takma ad önerici (v1.2)** | "Cesur Yunus" gibi çocuk dostu hazır adlar |
 | 📊 **Sonuç raporu** | Sınıf başarısı, soru zorluk analizi, en çok karıştırılan şık, öğrenci durumu, grafikler, CSV ve PDF |
 | 🔒 **Güvenlik** | BCrypt parola, hesap kilidi, rol ve sahiplik kontrolü, CSRF, hız sınırı, güvenlik başlıkları; doğru cevap soru kapanana kadar hiçbir ekrana gitmez |
 | ♿ **Erişilebilirlik** | Klavyeyle cevap (1–4 / A–D), "içeriğe geç" bağlantısı, ekran okuyucu etiketleri, odak çerçeveleri, hareket azaltma desteği, mobil uyumlu |
@@ -31,6 +34,7 @@
 | ![Bekleme salonu](docs/ekran-goruntuleri/04-bekleme-salonu.png) | ![Kürsü](docs/ekran-goruntuleri/08-kursu.png) |
 | ![Sonuç raporu](docs/ekran-goruntuleri/09-sonuc-raporu.png) | <img src="docs/ekran-goruntuleri/05-ogrenci-soru-mobil.png" width="220"> <img src="docs/ekran-goruntuleri/07-guc-karti-mobil.png" width="220"> |
 | ![Soru türü seçimi (v1.1)](docs/ekran-goruntuleri/11-soru-turu-dogru-yanlis.png) | <img src="docs/ekran-goruntuleri/14-anket-mobil.png" width="220"> <img src="docs/ekran-goruntuleri/13-seri-mobil.png" width="220"> |
+| ![Takım modu (v1.2)](docs/ekran-goruntuleri/21-takim-modu-bekleme.png) | <img src="docs/ekran-goruntuleri/23-resimli-soru-mobil.png" width="220"> <img src="docs/ekran-goruntuleri/27-rozetler-mobil.png" width="220"> |
 
 </details>
 
@@ -81,8 +85,8 @@ Yapay zekâ anahtarı tanımlamak (Windows): `setx QUIZARENA_AI_API_KEY "sk-ant-
 
 | Test | Ne yapar | Çalıştırma |
 |---|---|---|
-| **Birim + entegrasyon** (xUnit) | 86 birim testi (puan, lider tablosu, seri, AI doğrulama, soru türleri, kurallar, rapor) + 32 entegrasyon testi (servis + bellekte SQLite). Test kapsamını da yazar | `dotnet test` · `scripts\birim-testleri.bat` |
-| **Uçtan uca** | Siteyi açıp kayıt → quiz → oturum → cevap → AI → puan → rapor akışını dener; **119 kontrol**. Geçici veritabanı kullanır | `scripts\entegrasyon-testi.bat` |
+| **Birim + entegrasyon** (xUnit) | 124 birim testi (puan, lider tablosu, seri, rozet, takım, resim, AI doğrulama, soru türleri, kurallar, rapor) + 37 entegrasyon testi (servis + bellekte SQLite). Test kapsamını da yazar | `dotnet test` · `scripts\birim-testleri.bat` |
+| **Uçtan uca** | Siteyi açıp kayıt → quiz → oturum → cevap → AI → puan → rapor akışını dener; **144 kontrol**. Geçici veritabanı kullanır | `scripts\entegrasyon-testi.bat` |
 | **Temiz kurulum** | Projeyi boş bir klasöre kopyalayıp bu README'deki adımları uygular (restore, build, test, çalıştır) | `scripts\temiz-kurulum-testi.bat` |
 
 Sonuçlar `scripts\*-sonuc.txt` dosyalarına yazılır. Test raporu ve hata kaydı: [hafta-13.md](docs/haftalar/hafta-13.md) · [hata-kaydi.md](docs/hata-kaydi.md)
@@ -119,7 +123,7 @@ Bağımlılık yönü: **Web → Business → Data → Entities**.
 | [Kullanım kılavuzu](docs/kullanim-kilavuzu.md) | Öğretmen ve öğrenci için adım adım |
 | [Dağıtım rehberi](docs/dagitim.md) | Yayın paketi, sunucu, kontrol listesi, olası sorunlar |
 | [Güvenlik notu](docs/guvenlik-notu.md) · [Hata kaydı](docs/hata-kaydi.md) | Tehditler ve önlemler · düzeltilen ve bilinen hatalar |
-| [Kahoot analizi (v1.1)](docs/kahoot-analizi.md) | Kahoot ile karşılaştırma, eklenen etkinlikler ve gerekçeleri |
+| [Kahoot analizi (v1.1)](docs/kahoot-analizi.md) · [Çeşitlilik (v1.2)](docs/cesitlilik-v1.2.md) | Kahoot ile karşılaştırma, eklenen etkinlikler ve gerekçeleri |
 | [Savunma senaryosu](docs/savunma/savunma-senaryosu.md) · [Jüri soruları](docs/savunma/juri-sorulari.md) | Final demo akışı, B planları, olası sorular ve kısa cevaplar |
 | [Haftalık notlar](docs/haftalar/) | Her haftanın yapılanları ve sözlü sınav cevapları |
 | [Rapor ve AI günlüğü](docs/rapor-ve-ai-gunlugu/) | Haftalık ilerleme raporları (Şablon 9) ve yapay zekâ kullanım günlükleri (Şablon 8) |
@@ -146,6 +150,7 @@ C# · .NET 8 · ASP.NET Core MVC · Entity Framework Core 8 · SQLite · ASP.NET
 | 14 | Dokümantasyon, arayüz iyileştirme, dağıtım hazırlığı | ✅ [notlar](docs/haftalar/hafta-14.md) |
 | 15 | Final sürüm (v1.0.0) ve savunma | ✅ [notlar](docs/haftalar/hafta-15.md) · [savunma](docs/savunma/) |
 | + | v1.1.0: Doğru/Yanlış, Anket, 🔥 cevap serisi (Kahoot'tan esinlenildi) | ✅ [Kahoot analizi](docs/kahoot-analizi.md) |
+| + | v1.2.0: Rozetler, bilgi kartı, takma ad önerici, yazılı cevap, takım modu, resimli soru | ✅ [Çeşitlilik v1.2](docs/cesitlilik-v1.2.md) |
 
 ## Yapay zekâ kullanımı
 

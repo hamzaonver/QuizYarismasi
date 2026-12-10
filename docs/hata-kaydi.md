@@ -19,6 +19,8 @@ Projede bulduğum hatalar, nasıl bulduğum ve nasıl düzelttiğim. Her düzelt
 | 11 | 13 | **Türkçe büyük/küçük harf hatası:** "HEPSİ" yasaklı şıklarda yakalanmıyor, "IŞIK" ile "ışık" farklı şık / farklı takma ad sayılıyordu | **Birim testi** (aşağıda adım adım) | `TextHelper.Normalize` (Türkçe kurallarıyla küçük harf) her yerde kullanılıyor | `AiOutputValidatorTests`, `QuizValidatorTests`, `SessionFlowTests.AyniTakmaAd_TurkceHarflerle` |
 | 12 | 13 | Test sonucu dosyasında Türkçe harfler bozuk çıkıyordu ("BaÅŸarÄ±lÄ±") ve bu yüzden geçen testlerin çoğu dosyaya yazılmıyordu | Testleri kendi bilgisayarımda çalıştırınca sonuç dosyasını okudum | `dotnet test` çıktısı UTF-8; betikte `[Console]::OutputEncoding = UTF8` eklendi | `birim-testleri.bat` |
 | 13 | 14 | Klavye kısayolu için butona `data-key` eklenince entegrasyon testindeki 50:50 kontrolü kırıldı (test, özelliklerin sırasına bağlıydı) | Entegrasyon testi | Testteki desen özelliklerin arasına başka özellik gelebilecek şekilde düzeltildi | Entegrasyon testi "10) Hafta 11" |
+| 14 | v1.1 | Soru formunda "Doğru"/"Yanlış" JS'e HTML kodlu gidiyordu (`Do&#x11F;ru`), türler arası geçişte hazır şıklar temizlenmiyordu | Ekran görüntüsü alırken tarayıcıda | `@Json.Serialize(...)` ile JS'e güvenli metin | `QuestionForm.cshtml` |
+| 15 | v1.1 | Cevap hız sınırı ad-soyada göre sayılıyordu; aynı isimli iki öğrenci aynı sayacı paylaşırdı. Ayrıca uçtan uca test Windows'ta 429'a takıldı | Kendi bilgisayarımda entegrasyon testi | Sayaç kullanıcı Id'sine göre; testte sayacın sıfırlanması bekleniyor | `Program.cs`, entegrasyon testi "14) v1.1" |
 
 ## Hata ayıklama raporu — Hata 11 (adım adım)
 

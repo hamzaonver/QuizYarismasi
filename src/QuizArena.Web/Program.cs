@@ -87,7 +87,8 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("cevap", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonim",
+        // v1.1 düzeltme: sayaç kullanıcı Id'sine göre (önceden ad-soyada göreydi; aynı isimli iki öğrenci aynı sayacı paylaşıyordu)
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonim",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromSeconds(10) }));
 
     // Hafta 10: Yapay zekâ isteği ücretli ve servisin kendi hız sınırı var.

@@ -28,6 +28,10 @@ Final sürümün (1.0.0) üzerine, Kahoot referans alınarak çeşitlilik için 
 - Öğrencinin oturum sonu özeti ve rapordaki soru sayısı sadece puanlı soruları sayar (anketler hariç).
 - Sürüm `1.1.0`.
 
+### Düzeltildi
+- Cevap hız sınırı kullanıcı Id'sine göre sayılıyor (önceden ad-soyada göreydi; aynı isimli iki öğrenci aynı sayacı paylaşıyordu).
+- Uçtan uca test hızlı bilgisayarda hız sınırına (429) takılıyordu; v1.1 bölümünden önce sayacın sıfırlanması bekleniyor.
+
 ## [1.0.0] — 01.12.2026 · Hafta 15 · Final sürüm 🎉
 
 Bütün modüller tek sürümde: kullanıcı ve rol, quiz yönetimi, canlı oturum, gerçek zamanlı bağlantı (SignalR + yedek mod), yapay zekâ ile soru önerisi (doğrulama + öğretmen onayı), süre bonuslu puan ve güç kartları, sonuç raporu ve CSV, testler ve dağıtım paketi.

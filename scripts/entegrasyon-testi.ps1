@@ -567,6 +567,9 @@ try {
             $pn = Sayfa "/Student" $o.S
             $null = Gonder "/Student/Join" @{ "Join.JoinCode" = $kod14; "Join.Nickname" = $o.Ad; __RequestVerificationToken = (Anahtar $pn.Content) } $o.S
         }
+        # Hız sınırı (10 sn'de 10 cevap isteği) önceki bölümlerin isteklerini de sayıyor;
+        # hızlı bilgisayarda 429 almamak için sayacın sıfırlanmasını bekle.
+        Start-Sleep -Seconds 11
         $h = Sayfa "/Session/Host/$s14" $ogretmenT
         $null = Gonder "/Session/Start/$s14" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
 

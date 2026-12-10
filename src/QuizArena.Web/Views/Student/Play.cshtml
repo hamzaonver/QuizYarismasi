@@ -31,13 +31,24 @@
     @if (Model.PreviousResult != null)
     {
         var r = Model.PreviousResult;
-        <div class="qa-card feedback-card mb-3 @(r.IsCorrect ? "feedback-correct" : "feedback-wrong")">
-            @if (r.IsCorrect)
+        <div class="qa-card feedback-card mb-3 @(r.IsPoll ? "feedback-poll" : r.IsCorrect ? "feedback-correct" : "feedback-wrong")" id="previous-result">
+            @if (r.IsPoll)
+            {
+                @* v1.1: Anket sorusu: doğru/yanlış yok, puan yok *@
+                <p class="fw-bold mb-1">📊 @r.QuestionNo. soru bir anketti, @(r.Answered ? "fikrini paylaştığın için teşekkürler!" : "bu sefer oy vermedin.")</p>
+                <p class="small mb-0">@(r.MyChoiceText != null ? $"Senin seçimin: {r.MyChoiceText} · " : "")Ankette doğru ya da yanlış yok, puan da yok.</p>
+            }
+            else if (r.IsCorrect)
             {
                 <p class="fw-bold mb-1">🎉 @r.QuestionNo. soruyu bildin! +@r.Points puan. Harika gidiyorsun!</p>
                 <p class="small mb-0">
                     @(r.Doubled ? (r.Points / 2 - r.SpeedBonus) : (r.Points - r.SpeedBonus)) doğru cevap + @r.SpeedBonus hız bonusu@(r.Doubled ? " · 2x kartıyla ikiye katlandı ⚡" : "")
                 </p>
+                @if (Model.MyStreak >= StreakCalculator.ShowFrom)
+                {
+                    @* v1.1: Cevap serisi (Kahoot'taki answer streak). Ek puan yok, sadece motivasyon. *@
+                    <p class="streak-banner mb-0 mt-2" id="my-streak">🔥 @Model.MyStreak soru üst üste doğru!@(Model.Status == SessionStatus.Finished ? "" : " Seri devam ediyor!")</p>
+                }
             }
             else if (r.Answered)
             {
@@ -68,9 +79,14 @@
         bool canAnswer = !answered && q.RemainingSeconds > 0;
         <div class="qa-card">
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <p class="text-muted fw-bold mb-0">Soru @q.OrderNo / @Model.QuestionCount · ★ @q.Points puan</p>
+                <p class="text-muted fw-bold mb-0">Soru @q.OrderNo / @Model.QuestionCount · @(q.IsPoll ? "puansız" : $"★ {q.Points} puan")</p>
                 <span class="countdown-pill">⏱ <span id="countdown">@q.RemainingSeconds</span> sn</span>
             </div>
+            @if (q.Type != QuestionType.MultipleChoice)
+            {
+                @* v1.1: soru türü rozeti (sadece tür; doğru cevap bilgisi yok) *@
+                <span class="type-badge type-@((int)q.Type) mb-2" id="question-type">@QuestionTypeRules.Icon(q.Type) @(q.IsPoll ? "Anket: doğru cevap yok, fikrini söyle!" : "Doğru mu, yanlış mı?")</span>
+            }
             <p class="fs-4 fw-bold mb-3">@q.Text</p>
 
             @* Hafta 11: Güç kartları *@
@@ -151,6 +167,11 @@
             {
                 @* Hafta 12: öğrencinin kendi kısa özeti *@
                 <p class="mb-1" id="my-summary">@Model.AskedQuestionCount sorudan <strong>@Model.MyCorrectCount</strong> tanesini bildin.</p>
+            }
+            @if (Model.MyBestStreak >= StreakCalculator.ShowFrom)
+            {
+                @* v1.1: en uzun seri *@
+                <p class="mb-1" id="best-streak">En uzun serin: <strong>🔥 @Model.MyBestStreak</strong> soru üst üste doğru!</p>
             }
             <p class="text-muted mb-0">
                 @(Model.MyRank >= 1 && Model.MyRank <= 3 ? "Muhteşemsin, kürsüdesin! 🎉" : "Katıldığın için teşekkürler! Her yarışmada biraz daha iyi oluyorsun. 🌟")

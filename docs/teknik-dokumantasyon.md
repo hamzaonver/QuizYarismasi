@@ -1,6 +1,6 @@
 # Teknik Dokümantasyon — QuizArena
 
-> Final sürüm **v1.0.0** (Hafta 15). Kurulum için [README](../README.md), dağıtım için [dagitim.md](dagitim.md), kullanım için [kullanim-kilavuzu.md](kullanim-kilavuzu.md).
+> Final sürüm **v1.0.0** (Hafta 15) · güncel **v1.1.0** (soru türleri ve cevap serisi, bkz. [kahoot-analizi.md](kahoot-analizi.md)). Kurulum için [README](../README.md), dağıtım için [dagitim.md](dagitim.md), kullanım için [kullanim-kilavuzu.md](kullanim-kilavuzu.md).
 
 ## 1. Genel bakış
 
@@ -38,8 +38,9 @@ Dört projeli katmanlı mimari. Bağımlılık tek yönlü: **Web → Business �
 | AI soru üretimi (10) | İstem → Claude API → JSON ayrıştırma → doğrulama → öğretmen onayı; anahtar yoksa demo | `AiQuestionService`, `AiPromptBuilder`, `AiOutputValidator`, `AnthropicAiClient`, `DemoAiClient` |
 | Puan ve lider tablosu (11) | Süre bonuslu puan, sıralama, güç kartları (2x, 50:50, +10 sn) | `ScoreCalculator`, `LeaderboardBuilder`, `PowerCardRules` |
 | Sonuç analizi (12) | Toplulaştırma, zorluk, en çok seçilen yanlış, grafikler, CSV | `SessionReportBuilder`, `ReportCsvExporter`, `Views/Session/Report.cshtml` |
-| Test (13) | 65 birim + 29 entegrasyon + 99 kontrollük uçtan uca test | `tests/QuizArena.Tests`, `scripts/*-test*.ps1` |
+| Test (13) | 86 birim + 32 entegrasyon + 119 kontrollük uçtan uca test (v1.1) | `tests/QuizArena.Tests`, `scripts/*-test*.ps1` |
 | Dağıtım (14) | Sağlık kontrolü, güvenlik başlıkları, yayın paketi, temiz kurulum testi | `DatabaseHealthCheck`, `SecurityHeadersMiddleware`, `scripts/yayin-paketi.ps1` |
+| Soru türleri ve seri (v1.1) | Çoktan seçmeli / Doğru-Yanlış / Anket; 🔥 cevap serisi (puansız) | `QuestionTypeRules`, `StreakCalculator`, `site.js → setupQuestionTypeForm` |
 
 ## 4. Veri modeli
 
@@ -50,12 +51,12 @@ Dört projeli katmanlı mimari. Bağımlılık tek yönlü: **Web → Business �
 Önemli kurallar veritabanı seviyesinde de var:
 - `Users.Email`, `QuizSessions.JoinCode` **UNIQUE**
 - `Participants (SessionId, Nickname)` **UNIQUE** (aynı takma ad iki kez yok; aynı öğrencinin iki kez katılmasını servis engelliyor)
-- CHECK kuralları: rol `IN (1,2)`, süre `BETWEEN 5 AND 300`, puan `BETWEEN 0 AND 5000`
+- CHECK kuralları: rol `IN (1,2)`, süre `BETWEEN 5 AND 300`, puan `BETWEEN 0 AND 5000`, soru türü `IN (0,1,2)` (v1.1)
 - `ParticipantAnswers (ParticipantId, QuestionId)` **UNIQUE** (bir soruya bir cevap)
 - `PowerCardUses (ParticipantId, CardType)` ve `(ParticipantId, QuestionId)` **UNIQUE**; `CardType IN (1,2,3)` **CHECK**
 - Silme davranışı: oturum silinince katılımcılar, cevaplar ve kartlar da silinir (Cascade); soru, cevabı varken silinemez (Restrict).
 
-Migration'lar: `InitialCreate` (Hafta 4) → `Hafta9_SoruBaslangicZamani` → `Hafta11_GucKartlari`. Site açılırken eksik migration'lar kendiliğinden uygulanır (`DbInitializer`).
+Migration'lar: `InitialCreate` (Hafta 4) → `Hafta9_SoruBaslangicZamani` → `Hafta11_GucKartlari` → `V11_SoruTurleri` (v1.1: `Questions.Type`, eski sorular 0 = çoktan seçmeli). Site açılırken eksik migration'lar kendiliğinden uygulanır (`DbInitializer`).
 
 ## 5. HTTP uç noktaları
 
@@ -80,7 +81,7 @@ Bütün POST istekleri CSRF anahtarı ister (`AutoValidateAntiforgeryToken`). "R
 | GET | `/Quiz/Details/{id}` | Quiz ve soruları |
 | GET/POST | `/Quiz/Create`, `/Quiz/Edit/{id}` | Quiz oluştur/düzenle |
 | POST | `/Quiz/Delete/{id}`, `/Quiz/Publish/{id}?publish=true`, `/Quiz/Duplicate/{id}` | Sil, yayınla/kaldır, kopyala |
-| GET/POST | `/Quiz/AddQuestion?quizId=`, `/Quiz/EditQuestion/{id}` | Soru ekle/düzenle |
+| GET/POST | `/Quiz/AddQuestion?quizId=&type=`, `/Quiz/EditQuestion/{id}` | Soru ekle/düzenle. `type`/`Type`: 0 çoktan seçmeli, 1 doğru/yanlış, 2 anket (v1.1) |
 | POST | `/Quiz/DeleteQuestion/{id}`, `/Quiz/MoveQuestion/{id}` | Soru sil, sırasını değiştir |
 | GET/POST | `/Ai/Generate?quizId=` | AI ile soru üret (önizleme). Hız sınırı: dakikada 5 |
 | POST | `/Ai/AddSelected` | Seçilen AI sorularını ekle |
@@ -107,7 +108,7 @@ Bütün POST istekleri CSRF anahtarı ister (`AutoValidateAntiforgeryToken`). "R
 | POST | `/Student/Answer/{id}` | Cevap (`optionIndex`: 0 = A). Hız sınırı: 10 sn'de 10 |
 | POST | `/Student/UsePowerCard/{id}` | Güç kartı (`cardType`: 1, 2, 3) |
 | GET | `/Student/PlayState/{id}` | **JSON**: `{ status, currentQuestionIndex, participantCount }` |
-| GET | `/Student/Leaderboard/{id}` | **JSON**: `{ myRank, myScore, top: [{ rank, nickname, score }] }` |
+| GET | `/Student/Leaderboard/{id}` | **JSON**: `{ myRank, myScore, top: [{ rank, nickname, score, streak }] }` (`streak` v1.1) |
 
 ### Gerçek zamanlı (SignalR) — `/hubs/quiz`
 
@@ -130,6 +131,8 @@ Hiçbir olayda doğru cevap yok. Bağlantı: `withAutomaticReconnect([0, 2000, 5
 | Alan | Kural | Yer |
 |---|---|---|
 | Soru | 2–6 şık, tam 1 doğru, aynı şık iki kez yok, süre 5–300 sn, puan 0–5000 | `QuizValidator` |
+| Soru türü (v1.1) | Doğru/Yanlış: şıklar her zaman "Doğru"/"Yanlış", tek doğru. Anket: doğru yok, puan 0, kart yok, raporda başarıya katılmaz | `QuestionTypeRules`, `SessionReportBuilder` |
+| Seri (v1.1) | Kapanmış puanlı sorularda üst üste doğru sayısı; yanlış/boş sıfırlar, anket atlanır; **puan vermez** | `StreakCalculator`, `LeaderboardBuilder` |
 | Quiz | Oturumda kullanılan quizin soruları değişmez (kopyalanır); açık oturumu olan quiz yayından kaldırılamaz | `QuizService` |
 | Katılım | Takma ad 2–20 karakter, oturumda benzersiz (Türkçe harf duyarlı), en fazla 50 kişi | `SessionService.JoinAsync` |
 | Cevap | Oturum aktif, bir soruya bir cevap, geçerli şık, süre + 2 sn içinde (süre sunucuda ölçülür) | `SubmitAnswerAsync` |
@@ -161,9 +164,9 @@ ASP.NET Core ayarları önce `appsettings.json`, sonra `appsettings.{Ortam}.json
 
 | Katman | Sayı | Nasıl çalışır |
 |---|---|---|
-| Birim | 65 | `dotnet test` ya da `scripts\birim-testleri.bat` |
-| Entegrasyon (bellekte SQLite) | 29 | aynı |
-| Uçtan uca (site açılır) | 99 kontrol | `scripts\entegrasyon-testi.bat` |
+| Birim | 86 | `dotnet test` ya da `scripts\birim-testleri.bat` |
+| Entegrasyon (bellekte SQLite) | 32 | aynı |
+| Uçtan uca (site açılır) | 119 kontrol | `scripts\entegrasyon-testi.bat` |
 | Temiz kurulum | 8 adım | `scripts\temiz-kurulum-testi.bat` |
 
 Ayrıntı: [haftalar/hafta-13.md](haftalar/hafta-13.md) · Hatalar: [hata-kaydi.md](hata-kaydi.md)

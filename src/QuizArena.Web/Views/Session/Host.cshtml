@@ -112,8 +112,12 @@
                     <div class="flex-grow-1">
                         <div class="d-flex flex-wrap justify-content-between gap-2">
                             <p class="fw-bold fs-5 mb-1">@q.Text</p>
-                            <span class="text-muted small text-nowrap">⏱ @q.TimeLimitSeconds sn · ★ @q.Points puan</span>
+                            <span class="text-muted small text-nowrap">⏱ @q.TimeLimitSeconds sn · @(q.IsPoll ? "puansız" : $"★ {q.Points} puan")</span>
                         </div>
+                        @if (q.Type != QuestionType.MultipleChoice)
+                        {
+                            <span class="type-badge type-@((int)q.Type) mb-2">@QuestionTypeRules.Icon(q.Type) @QuestionTypeRules.Name(q.Type)</span>
+                        }
                         @* Bu ekran sınıfa yansıtılabilir, bu yüzden doğru şık soru kapanana kadar işaretlenmiyor.
                            Hafta 9: süre bitince ya da herkes cevaplayınca doğru şık ve dağılım gösteriliyor. *@
                         <ul class="option-list">
@@ -134,7 +138,12 @@
                                 </li>
                             }
                         </ul>
-                        @if (Model.IsQuestionClosed)
+                        @if (Model.IsQuestionClosed && q.IsPoll)
+                        {
+                            @* v1.1: Ankette doğru cevap yok; sadece sınıfın dağılımı *@
+                            <p class="fw-bold text-primary mb-0 mt-2" id="poll-closed">Anket kapandı. Sınıfın seçimleri yukarıda 📊</p>
+                        }
+                        else if (Model.IsQuestionClosed)
                         {
                             <p class="fw-bold text-success mb-0 mt-2">Soru kapandı. Doğru cevap: @letters[Model.CorrectOptionIndex ?? 0]</p>
                         }

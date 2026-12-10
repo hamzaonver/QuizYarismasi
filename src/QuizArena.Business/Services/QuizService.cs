@@ -180,7 +180,8 @@ public class QuizService
                 OrderNo = q.OrderNo,
                 Text = q.Text,
                 TimeLimitSeconds = q.TimeLimitSeconds,
-                Points = q.Points
+                Points = q.Points,
+                Type = q.Type // v1.1
             };
             foreach (var o in q.Options)
             {
@@ -223,6 +224,7 @@ public class QuizService
         if (quiz!.Questions.Count >= QuizRules.MaxQuestions)
             return Result<int>.Fail("Bir quizde en fazla 50 soru olabilir.");
 
+        QuestionTypeRules.Prepare(input); // v1.1: Doğru/Yanlış ve Anket kuralları
         var errors = QuizValidator.ValidateQuestion(input);
         if (errors.Count > 0)
             return Result<int>.Fail(errors);
@@ -239,6 +241,7 @@ public class QuizService
             Text = input.Text.Trim(),
             TimeLimitSeconds = input.TimeLimitSeconds,
             Points = input.Points,
+            Type = input.Type,
             Options = CreateOptions(input.Options)
         };
 
@@ -262,11 +265,13 @@ public class QuizService
         if (await _quizRepository.IsUsedInSessionAsync(question.QuizId))
             return Result.Fail(QuizRules.LockedMessage);
 
+        QuestionTypeRules.Prepare(input); // v1.1
         var errors = QuizValidator.ValidateQuestion(input);
         if (errors.Count > 0)
             return Result.Fail(errors);
 
         question.Text = input.Text.Trim();
+        question.Type = input.Type;
         question.TimeLimitSeconds = input.TimeLimitSeconds;
         question.Points = input.Points;
 
@@ -382,7 +387,8 @@ public class QuizService
             OrderNo = question.OrderNo,
             Text = question.Text,
             TimeLimitSeconds = question.TimeLimitSeconds,
-            Points = question.Points
+            Points = question.Points,
+            Type = question.Type
         };
         foreach (var o in question.Options.OrderBy(x => x.OrderNo))
         {

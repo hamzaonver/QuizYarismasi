@@ -141,7 +141,7 @@ public class StudentController : Controller
         {
             myRank = s.MyRank,
             myScore = s.MyTotalScore,
-            top = s.TopPlayers.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score })
+            top = s.TopPlayers.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak }) // v1.1: 🔥 seri
         });
     }
 

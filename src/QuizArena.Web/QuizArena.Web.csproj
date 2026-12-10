@@ -4,8 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Sürüm numarası (semantic versioning: MAJOR.MINOR.PATCH). Hafta 8: 0.8.0 ara sürüm, Hafta 9: 0.9.0, Hafta 10: 0.10.0, Hafta 11: 0.11.0, Hafta 12: 0.12.0, Hafta 13: 0.13.0, Hafta 14: 0.14.0, Hafta 15: 1.0.0 (final) -->
-    <Version>1.0.0</Version>
+    <!-- Sürüm numarası (semantic versioning: MAJOR.MINOR.PATCH). Hafta 8: 0.8.0 ara sürüm, Hafta 9: 0.9.0, Hafta 10: 0.10.0, Hafta 11: 0.11.0, Hafta 12: 0.12.0, Hafta 13: 0.13.0, Hafta 14: 0.14.0, Hafta 15: 1.0.0 (final), 1.1.0: Kahoot esinli etkinlikler -->
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

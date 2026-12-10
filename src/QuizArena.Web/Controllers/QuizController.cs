@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using QuizArena.Business.Common;
 using QuizArena.Business.Services;
 using QuizArena.Business.Validation;
+using QuizArena.Entities.Enums;
 using QuizArena.Web.Models;
 
 namespace QuizArena.Web.Controllers;
@@ -137,8 +138,9 @@ public class QuizController : Controller
 
     // ==================== SORU ====================
 
+    // v1.1: type ile soru türü seçili gelir (Detay sayfasındaki "+ Doğru/Yanlış", "+ Anket" butonları)
     [HttpGet]
-    public async Task<IActionResult> AddQuestion(int quizId)
+    public async Task<IActionResult> AddQuestion(int quizId, QuestionType type = QuestionType.MultipleChoice)
     {
         var quiz = await _quizService.GetDetailAsync(quizId, TeacherId);
         if (!quiz.Success)
@@ -154,8 +156,16 @@ public class QuizController : Controller
         {
             QuizId = quizId,
             QuizTitle = quiz.Data.Title,
-            TimeLimitSeconds = quiz.Data.DefaultTimeLimitSeconds
+            TimeLimitSeconds = quiz.Data.DefaultTimeLimitSeconds,
+            Type = QuestionTypeRules.IsValid(type) ? type : QuestionType.MultipleChoice
         };
+        if (model.Type == QuestionType.TrueFalse)
+        {
+            model.Options.Add(QuestionTypeRules.TrueText);
+            model.Options.Add(QuestionTypeRules.FalseText);
+        }
+        if (model.Type == QuestionType.Poll)
+            model.Points = 0;
         model.FillEmptyOptions();
         return View("QuestionForm", model);
     }
@@ -165,6 +175,7 @@ public class QuizController : Controller
     {
         model.QuizId = quizId;
         model.FillEmptyOptions();
+        FixTypeError();
         if (!ModelState.IsValid)
             return View("QuestionForm", model);
 
@@ -204,6 +215,7 @@ public class QuizController : Controller
     {
         model.QuestionId = id;
         model.FillEmptyOptions();
+        FixTypeError();
         if (!ModelState.IsValid)
             return View("QuestionForm", model);
 
@@ -263,5 +275,16 @@ public class QuizController : Controller
     {
         foreach (var error in result.Errors)
             ModelState.AddModelError("", error);
+    }
+
+    // v1.1: Formdan uydurma bir tür (ör. 7) gelirse ASP.NET İngilizce bir hata koyuyor ve
+    // formda görünmüyor. Onu kaldırıp anlaşılır Türkçe mesaj gösteriyorum.
+    private void FixTypeError()
+    {
+        if (ModelState.TryGetValue(nameof(QuestionFormViewModel.Type), out var entry) && entry.Errors.Count > 0)
+        {
+            ModelState.Remove(nameof(QuestionFormViewModel.Type));
+            ModelState.AddModelError("", "Geçersiz soru türü.");
+        }
     }
 }

@@ -3,10 +3,12 @@
     var isNew = Model.QuestionId == null;
     ViewData["Title"] = isNew ? "Soru ekle" : $"Soru {Model.OrderNo} · düzenle";
     var letters = "ABCDEF";
+    bool isTrueFalse = Model.Type == QuestionType.TrueFalse;
+    bool isPoll = Model.Type == QuestionType.Poll;
 
     // Dolu şık sayısı kadar satır açık başlasın (en az 4)
     var lastFilled = Model.Options.FindLastIndex(o => !string.IsNullOrWhiteSpace(o));
-    var visibleCount = Math.Max(4, lastFilled + 1);
+    var visibleCount = isTrueFalse ? 2 : Math.Max(4, lastFilled + 1);
 }
 
 <nav aria-label="breadcrumb">
@@ -19,7 +21,7 @@
 
 <div class="qa-card" style="max-width:820px;">
     <h1 class="page-title h3">@ViewData["Title"]</h1>
-    <p class="page-subtitle">Şıkları yaz ve doğru cevabın yanındaki yuvarlağı işaretle. Boş bıraktığın şıklar dikkate alınmaz.</p>
+    <p class="page-subtitle">Önce soru türünü seç. Şıkları yaz ve doğru cevabın yanındaki yuvarlağı işaretle. Boş bıraktığın şıklar dikkate alınmaz.</p>
 
     <form asp-action="@(isNew ? "AddQuestion" : "EditQuestion")"
           asp-route-id="@Model.QuestionId"
@@ -30,6 +32,22 @@
         <input type="hidden" asp-for="QuizId" />
         <input type="hidden" asp-for="QuizTitle" />
         <input type="hidden" asp-for="OrderNo" />
+
+        @* v1.1: Soru türü (Kahoot'taki soru türlerinden esinlenildi). JS olmasa da sunucu kuralları uygular. *@
+        <fieldset class="mb-3">
+            <legend class="form-label fw-bold fs-6">Soru türü</legend>
+            <div class="type-choices" id="type-choices">
+                @foreach (var type in QuestionTypeRules.AllTypes)
+                {
+                    <label class="type-choice @(Model.Type == type ? "active" : "")">
+                        <input type="radio" name="Type" value="@((int)type)" checked="@(Model.Type == type)" class="visually-hidden" />
+                        <span class="type-icon" aria-hidden="true">@QuestionTypeRules.Icon(type)</span>
+                        <span class="type-name">@QuestionTypeRules.Name(type)</span>
+                        <span class="type-desc">@QuestionTypeRules.Description(type)</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
 
         <div class="mb-3">
             <label asp-for="Text" class="form-label fw-bold"></label>
@@ -47,26 +65,30 @@
             <div class="col-6 col-md-3">
                 <label asp-for="Points" class="form-label"></label>
                 <input asp-for="Points" class="form-control" type="number" step="100"
-                       min="@QuizRules.MinPoints" max="@QuizRules.MaxPoints" />
+                       min="@QuizRules.MinPoints" max="@QuizRules.MaxPoints" readonly="@isPoll" />
                 <span asp-validation-for="Points" class="text-danger small"></span>
+                <span class="hint small @(isPoll ? "" : "d-none")" id="poll-points-hint">Anket puansızdır.</span>
             </div>
         </div>
 
         <fieldset class="mb-3">
-            <legend class="form-label fw-bold fs-6">Şıklar <span class="hint fw-normal">(@QuizRules.MinOptions-@QuizRules.MaxOptions şık, tek doğru cevap)</span></legend>
+            <legend class="form-label fw-bold fs-6">Şıklar <span class="hint fw-normal" id="options-hint">@(isTrueFalse ? "(cümle doğruysa 'Doğru'yu, yanlışsa 'Yanlış'ı işaretle)" : isPoll ? "(2-6 şık, doğru cevap yok)" : $"({QuizRules.MinOptions}-{QuizRules.MaxOptions} şık, tek doğru cevap)")</span></legend>
 
+            <div id="option-rows" class="@(isPoll ? "no-correct" : "")">
             @for (var i = 0; i < Model.Options.Count; i++)
             {
                 <div class="option-row @(i >= visibleCount ? "is-hidden" : "")">
                     <span class="swatch opt-@(i + 1)">@letters[i]</span>
-                    <input asp-for="Options[i]" class="form-control" placeholder="Şık @letters[i]" maxlength="@QuizRules.OptionTextMaxLength" />
+                    <input asp-for="Options[i]" class="form-control" placeholder="Şık @letters[i]" maxlength="@QuizRules.OptionTextMaxLength"
+                           readonly="@(isTrueFalse && i < 2)" />
                     <input type="radio" class="form-check-input" name="CorrectIndex" value="@i"
                            checked="@(Model.CorrectIndex == i)"
                            title="Doğru cevap" aria-label="Şık @letters[i] doğru cevap" />
                 </div>
             }
+            </div>
 
-            <button type="button" id="add-option" class="btn btn-link px-0">+ Şık ekle</button>
+            <button type="button" id="add-option" class="btn btn-link px-0 @(isTrueFalse ? "d-none" : "")">+ Şık ekle</button>
         </fieldset>
 
         <div class="d-flex gap-2">
@@ -78,4 +100,9 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        // v1.1: Soru türü değişince formu ona göre düzenle (asıl kurallar sunucuda)
+        // Json.Serialize: Türkçe harfler JS içinde bozulmasın (HTML kodlamasıyla "Do&#x11F;ru" olurdu)
+        setupQuestionTypeForm(@Json.Serialize(QuestionTypeRules.TrueText), @Json.Serialize(QuestionTypeRules.FalseText));
+    </script>
 }

@@ -11,6 +11,11 @@
 1. **Yeni Quiz** → başlık, açıklama, varsayılan süre (5–300 sn) → Kaydet.
 2. Soru ekle: **+ Soru ekle** → soru metni, süre, puan, 2–6 şık, **bir** doğru şık.
    - Ya da **🤖 AI ile soru üret** → konu, sınıf, zorluk, soru sayısı → **Soruları üret** → önizlemeyi oku, istemediklerinin işaretini kaldır → **Seçilenleri quize ekle**.
+   - **v1.1 — Soru türleri:** formun üstünden türü seç ya da quiz sayfasındaki kısayolları kullan:
+     - **⚖️ Doğru / Yanlış**: Bir cümle yaz; cümle doğruysa "Doğru"yu, yanlışsa "Yanlış"ı işaretle. Şıklar hazır gelir.
+     - **📊 Anket**: Doğru cevap ve puan yok. Sınıfın fikrini sor ("En sevdiğin hayvan?") ya da yarışmaya mola ver. Sonuç raporda ayrı bölümde, başarıya katılmaz.
+
+   ![Soru türü seçimi](ekran-goruntuleri/11-soru-turu-dogru-yanlis.png)
 3. Soruların sırasını ↑ ↓ ile değiştir, gerekirse düzenle.
 4. **Yayınla**. (Yayında olmayan quizle oturum açılmaz.)
 
@@ -49,13 +54,16 @@
    - **50:50**: iki yanlış şık silinir
    - **+10 sn**: o soruda 10 saniye fazladan süre
 6. Sonraki soruda önceki sorunun sonucunu görürsün ("🎉 Bildin! +875 puan · 500 doğru cevap + 375 hız bonusu"). Yanlışsa üzülme, doğru cevap da yazar.
-7. Oturum bitince sıranı ve kaç soruyu bildiğini görürsün.
+7. **🔥 Cevap serisi (v1.1):** Üst üste 2 ya da daha fazla soru bilirsen ekranında "🔥 3 soru üst üste doğru!" yazar, lider tablosunda adının yanında 🔥 görünür. Seri ek puan vermez, sadece gurur verir 😊. Anket soruları seriyi bozmaz.
+8. **📊 Anket sorusu** gelirse doğru ya da yanlış yok: fikrini seç, puan değişmez, güç kartı kullanılmaz.
+9. Oturum bitince sıranı, kaç soruyu bildiğini ve en uzun serini görürsün.
 
 <img src="ekran-goruntuleri/05-ogrenci-soru-mobil.png" width="260" alt="Öğrenci soru ekranı"> <img src="ekran-goruntuleri/07-guc-karti-mobil.png" width="260" alt="50:50 kartı">
+<img src="ekran-goruntuleri/13-seri-mobil.png" width="260" alt="Doğru/Yanlış sorusu ve cevap serisi"> <img src="ekran-goruntuleri/14-anket-mobil.png" width="260" alt="Anket sorusu">
 
 ## Puan nasıl hesaplanır?
 
-Doğru cevap sorunun puanının **yarısını** garanti eder, diğer yarısı **hız bonusu**dur. 1000 puanlık 20 saniyelik soruyu 5. saniyede bilen 875 alır. Yanlış ya da boş: 0 (eksi puan yok).
+Doğru cevap sorunun puanının **yarısını** garanti eder, diğer yarısı **hız bonusu**dur. 1000 puanlık 20 saniyelik soruyu 5. saniyede bilen 875 alır. Yanlış ya da boş: 0 (eksi puan yok). Anket soruları puansızdır. Cevap serisi (🔥) puanı değiştirmez.
 
 ## Sık sorulanlar
 

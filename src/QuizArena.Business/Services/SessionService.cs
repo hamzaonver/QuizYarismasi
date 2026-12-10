@@ -369,7 +369,9 @@ public class SessionService
             }
 
             // Kart kullanılabilir mi? Cevap vermemiş, süresi bitmemiş ve bu soruda kart kullanmamış olmalı
-            dto.CanUsePowerCard = myAnswer == null && cardHere == null && GetRemainingForParticipant(session, current, me) > 0;
+            // v1.1: Anket sorusunda puan olmadığı için kart da yok
+            dto.CanUsePowerCard = myAnswer == null && cardHere == null && GetRemainingForParticipant(session, current, me) > 0
+                                  && current.Type != QuestionType.Poll;
 
             // Soru açıkken bu sorunun puanı tabloda ve öğrencinin puanında gizli
             if (!IsQuestionClosed(session, current))
@@ -396,6 +398,13 @@ public class SessionService
         dto.MyTotalScore = myRow.Score;
         dto.TopPlayers = board.Take(SessionRules.LeaderboardTopCount).ToList();
 
+        // v1.1: Cevap serisi (sadece gösterim). Açık soru seriye henüz sayılmıyor.
+        var streakIds = LeaderboardBuilder.GetStreakQuestionIds(session, hiddenQuestionId);
+        var myCorrectIds = me.Answers.Where(a => a.IsCorrect).Select(a => a.QuestionId).ToHashSet();
+        var streak = StreakCalculator.Calculate(streakIds.Select(id => myCorrectIds.Contains(id)));
+        dto.MyStreak = streak.Current;
+        dto.MyBestStreak = streak.Best;
+
         // Hafta 12: Oturum bitince öğrenciye kendi kısa özeti ("8 sorudan 6'sını bildin")
         if (session.Status == SessionStatus.Finished)
         {
@@ -404,7 +413,7 @@ public class SessionService
             if (mine != null)
             {
                 dto.MyCorrectCount = mine.CorrectCount;
-                dto.AskedQuestionCount = report.AskedQuestionCount;
+                dto.AskedQuestionCount = report.ScoredQuestionCount; // v1.1: anketler hariç
             }
         }
 
@@ -425,8 +434,11 @@ public class SessionService
                 IsCorrect = answer != null && answer.IsCorrect,
                 Points = answer?.PointsAwarded ?? 0,
                 CorrectOptionText = correct?.Text ?? "",
-                Doubled = doubled
+                Doubled = doubled,
+                IsPoll = previous.Type == QuestionType.Poll
             };
+            if (answer != null && dto.PreviousResult.IsPoll)
+                dto.PreviousResult.MyChoiceText = previous.Options.FirstOrDefault(o => o.Id == answer.SelectedOptionId)?.Text;
             if (answer != null && answer.IsCorrect)
             {
                 // Puanın ne kadarı hız bonusundan geldi? Aynı formülle tekrar hesaplıyorum.
@@ -552,6 +564,10 @@ public class SessionService
         if (me.PowerCards.Any(c => c.QuestionId == question.Id))
             return Result.Fail("Bu soruda zaten bir kart kullandın.");
 
+        // v1.1 Kural: anket sorusunda puan yok, kart da kullanılmaz
+        if (question.Type == QuestionType.Poll)
+            return Result.Fail("Anket sorularında puan olmadığı için güç kartı kullanılmaz.");
+
         // Kural 7: 2 şıklı soruda 50:50 olmaz (cevabı direkt verir)
         if (cardType == PowerCardType.FiftyFifty && question.Options.Count < SessionRules.MinOptionsForFiftyFifty)
             return Result.Fail("50:50 kartı en az 3 şıklı sorularda kullanılabilir.");
@@ -640,7 +656,8 @@ public class SessionService
             Text = question.Text,
             TimeLimitSeconds = question.TimeLimitSeconds,
             Points = question.Points,
-            RemainingSeconds = Math.Max(0, Math.Min(remaining, question.TimeLimitSeconds))
+            RemainingSeconds = Math.Max(0, Math.Min(remaining, question.TimeLimitSeconds)),
+            Type = question.Type // v1.1 (sadece tür; doğru cevap yok)
         };
         foreach (var option in question.Options.OrderBy(o => o.OrderNo))
         {

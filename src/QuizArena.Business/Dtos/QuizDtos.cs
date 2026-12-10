@@ -1,3 +1,5 @@
+using QuizArena.Entities.Enums;
+
 namespace QuizArena.Business.Dtos;
 
 // ===== Formdan gelen veriler =====
@@ -17,6 +19,7 @@ public class OptionInputDto
 
 public class QuestionInputDto
 {
+    public QuestionType Type { get; set; } = QuestionType.MultipleChoice; // v1.1
     public string Text { get; set; } = string.Empty;
     public int TimeLimitSeconds { get; set; }
     public int Points { get; set; }
@@ -53,6 +56,7 @@ public class QuestionDto
     public string Text { get; set; } = string.Empty;
     public int TimeLimitSeconds { get; set; }
     public int Points { get; set; }
+    public QuestionType Type { get; set; } // v1.1
     public List<OptionDto> Options { get; set; } = new();
 }
 

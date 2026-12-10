@@ -14,6 +14,8 @@ namespace QuizArena.Business.Analysis;
 //     "kolay" görünürdü. Bu yanıltıcı olurdu.)
 //  - Öğretmen oturumu erken bitirdiyse hiç sorulmayan sorular hesaba katılmıyor ve bu raporda yazıyor.
 //  - Cevap süresi ortalaması sadece cevap verenlerden hesaplanıyor (boş bırakanın süresi yok).
+//  - v1.1: Anket sorularının doğru cevabı yok; başarıya, zorluğa ve öğrenci sonuçlarına katılmıyor,
+//    raporda ayrı bir bölümde "sınıf ne düşünüyor" olarak gösteriliyor.
 public static class SessionReportBuilder
 {
     // Zorluk sınırları (doğru oranına göre)
@@ -47,7 +49,11 @@ public static class SessionReportBuilder
             if (answeredQuestionIds.Contains(questions[i].Id)) { asked = i + 1; break; }
         }
         report.AskedQuestionCount = Math.Max(asked, 0);
-        var askedQuestions = questions.Take(report.AskedQuestionCount).ToList();
+        var allAsked = questions.Take(report.AskedQuestionCount).ToList();
+        // v1.1: puanlı sorular ve anketler ayrı
+        var askedQuestions = allAsked.Where(q => q.Type != QuestionType.Poll).ToList();
+        var pollQuestions = allAsked.Where(q => q.Type == QuestionType.Poll).ToList();
+        report.ScoredQuestionCount = askedQuestions.Count;
 
         if (report.AskedQuestionCount < questions.Count)
             report.DataNotes.Add($"Oturum erken bitirildiği için {questions.Count - report.AskedQuestionCount} soru sorulmadı; bu sorular hesaba katılmadı.");
@@ -59,12 +65,13 @@ public static class SessionReportBuilder
         for (int i = 0; i < askedQuestions.Count; i++)
         {
             var q = askedQuestions[i];
+            int no = allAsked.IndexOf(q) + 1; // v1.1: quizdeki sıra numarası (araya anket girse de değişmesin)
             var answers = participants.SelectMany(p => p.Answers).Where(a => a.QuestionId == q.Id).ToList();
             var options = q.Options.OrderBy(o => o.OrderNo).ToList();
 
             var row = new QuestionReportDto
             {
-                No = i + 1,
+                No = no,
                 Text = q.Text,
                 Points = q.Points,
                 CorrectCount = answers.Count(a => a.IsCorrect),
@@ -95,6 +102,35 @@ public static class SessionReportBuilder
                 row.CommonMistake = $"{mistake.Letter}) {mistake.Text} ({mistake.Count} kişi)";
 
             report.Questions.Add(row);
+        }
+
+        // ---------- v1.1: Anketler ----------
+        foreach (var q in pollQuestions)
+        {
+            var answers = participants.SelectMany(p => p.Answers).Where(a => a.QuestionId == q.Id).ToList();
+            var options = q.Options.OrderBy(o => o.OrderNo).ToList();
+            var poll = new PollReportDto
+            {
+                No = allAsked.IndexOf(q) + 1,
+                Text = q.Text,
+                AnsweredCount = answers.Count,
+                BlankCount = Math.Max(0, participants.Count - answers.Count)
+            };
+            for (int j = 0; j < options.Count; j++)
+            {
+                int count = answers.Count(a => a.SelectedOptionId == options[j].Id);
+                poll.Options.Add(new OptionStatDto
+                {
+                    Letter = j < letters.Length ? letters[j].ToString() : (j + 1).ToString(),
+                    Text = options[j].Text,
+                    Count = count,
+                    Percent = Percent(count, answers.Count) // ankette yüzde, oy verenlere göre
+                });
+            }
+            var top = poll.Options.OrderByDescending(o => o.Count).ToList();
+            if (top.Count > 0 && top[0].Count > 0 && (top.Count == 1 || top[0].Count > top[1].Count))
+                poll.TopChoice = top[0].Text;
+            report.Polls.Add(poll);
         }
 
         // En zor soru: doğru oranı en düşük; eşitse ortalama süresi uzun olan (daha çok düşündüren)
@@ -178,7 +214,7 @@ public static class SessionReportBuilder
         if (r.ParticipantCount == 0 || r.Questions.Count == 0)
             return lines;
 
-        lines.Add($"{r.ParticipantCount} öğrenci {r.AskedQuestionCount} soruyu cevapladı; sınıfın genel başarısı %{r.ClassSuccessPercent:0}.");
+        lines.Add($"{r.ParticipantCount} öğrenci {r.ScoredQuestionCount} soruyu cevapladı; sınıfın genel başarısı %{r.ClassSuccessPercent:0}.");
 
         var hardest = r.Questions.First(q => q.No == r.HardestQuestionNo);
         if (hardest.Difficulty == "Kolay")
@@ -200,6 +236,10 @@ public static class SessionReportBuilder
 
         if (r.AnswerRatePercent < 90)
             lines.Add($"Cevapların %{100 - r.AnswerRatePercent:0}'i boş kaldı; soru süreleri kısa gelmiş olabilir.");
+
+        // v1.1: anket sonuçlarını da bir cümleyle söyle
+        foreach (var poll in r.Polls.Where(p => p.TopChoice != null))
+            lines.Add($"Ankette ({poll.No}. soru) sınıfın çoğu \"{poll.TopChoice}\" dedi.");
 
         return lines;
     }

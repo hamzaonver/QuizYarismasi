@@ -158,3 +158,49 @@ VALUES ('20261126174714_Hafta11_GucKartlari', '8.0.11');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+
+ALTER TABLE "Questions" ADD "Type" INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE "ef_temp_Questions" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Questions" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "OrderNo" INTEGER NOT NULL,
+    "Points" INTEGER NOT NULL,
+    "QuizId" INTEGER NOT NULL,
+    "Text" TEXT NOT NULL,
+    "TimeLimitSeconds" INTEGER NOT NULL,
+    "Type" INTEGER NOT NULL,
+    CONSTRAINT "CK_Questions_Points" CHECK ("Points" BETWEEN 0 AND 5000),
+    CONSTRAINT "CK_Questions_TimeLimit" CHECK ("TimeLimitSeconds" BETWEEN 5 AND 300),
+    CONSTRAINT "CK_Questions_Type" CHECK ("Type" IN (0, 1, 2)),
+    CONSTRAINT "FK_Questions_Quizzes_QuizId" FOREIGN KEY ("QuizId") REFERENCES "Quizzes" ("Id") ON DELETE CASCADE
+);
+
+INSERT INTO "ef_temp_Questions" ("Id", "CreatedAt", "OrderNo", "Points", "QuizId", "Text", "TimeLimitSeconds", "Type")
+SELECT "Id", "CreatedAt", "OrderNo", "Points", "QuizId", "Text", "TimeLimitSeconds", "Type"
+FROM "Questions";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+
+DROP TABLE "Questions";
+
+ALTER TABLE "ef_temp_Questions" RENAME TO "Questions";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+
+CREATE INDEX "IX_Questions_QuizId_OrderNo" ON "Questions" ("QuizId", "OrderNo");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261209202255_V11_SoruTurleri', '8.0.11');
+
+COMMIT;
+

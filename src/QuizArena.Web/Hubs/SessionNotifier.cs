@@ -45,7 +45,7 @@ public class SessionNotifier
     // Hafta 11: Sadece sıra, takma ad ve puan gönderiliyor (kimin hangi şıkkı seçtiği gitmiyor)
     public Task LeaderboardChangedAsync(int sessionId, List<LeaderboardEntryDto> board)
     {
-        var rows = board.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score }).ToList();
+        var rows = board.Select(r => new { rank = r.Rank, nickname = r.Nickname, score = r.Score, streak = r.Streak }).ToList(); // v1.1
         return SendAsync(sessionId, "LeaderboardChanged", rows);
     }
 

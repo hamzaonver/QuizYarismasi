@@ -11,6 +11,23 @@ Her sürüm GitHub'da **Git tag** ile etiketlenir (ör. `v0.8.0`).
 
 ---
 
+## [1.1.0] — 09.12.2026 · Kahoot'tan esinlenen etkinlikler
+
+Final sürümün (1.0.0) üzerine, Kahoot referans alınarak çeşitlilik için 3 etkinlik eklendi. Ayrıntı ve gerekçeler: [docs/kahoot-analizi.md](docs/kahoot-analizi.md)
+
+### Eklendi
+- **⚖️ Doğru / Yanlış sorusu:** şıklar "Doğru" ve "Yanlış" olarak hazır gelir, değiştirilemez (sunucu düzeltir).
+- **📊 Anket sorusu:** doğru cevap ve puan yok, güç kartı kullanılmaz. Öğretmen ekranında dağılım, raporda ayrı "Anket sonuçları" bölümü; sınıf başarısına katılmaz.
+- **🔥 Cevap serisi:** üst üste doğrular öğrenci ekranında ve lider tablosunda gösterilir. Ek puan vermez (bilinçli karar); anket seriyi bozmaz.
+- Soru formunda soru türü seçimi; quiz sayfasında "+ Doğru / Yanlış" ve "+ Anket" butonları.
+- Örnek veri: "Karışık Etkinlikler: Doğa ve Hayvanlar" quizi (önceden kurulmuş veritabanına da eklenir).
+- Migration `V11_SoruTurleri`: `Questions.Type` sütunu + CHECK kuralı. Eski sorular çoktan seçmeli olarak kalır.
+- Testler: +21 birim, +3 entegrasyon (toplam 118); uçtan uca testte "14) v1.1" bölümü (toplam 119 kontrol).
+
+### Değişti
+- Öğrencinin oturum sonu özeti ve rapordaki soru sayısı sadece puanlı soruları sayar (anketler hariç).
+- Sürüm `1.1.0`.
+
 ## [1.0.0] — 01.12.2026 · Hafta 15 · Final sürüm 🎉
 
 Bütün modüller tek sürümde: kullanıcı ve rol, quiz yönetimi, canlı oturum, gerçek zamanlı bağlantı (SignalR + yedek mod), yapay zekâ ile soru önerisi (doğrulama + öğretmen onayı), süre bonuslu puan ve güç kartları, sonuç raporu ve CSV, testler ve dağıtım paketi.

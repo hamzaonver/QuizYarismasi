@@ -24,6 +24,7 @@
 | **Hafta 12** · Raporun başkasına görünmesi / CSV enjeksiyonu | Rapor ve CSV sadece oturumun öğretmenine (değilse 404); CSV'de `=`, `+`, `-`, `@` ile başlayan hücreler Excel formülü sayılmasın diye başına `'` ekleniyor | `SessionService.GetReportAsync`, `ReportCsvExporter.Escape` |
 | **Hafta 14** · Tıklama hırsızlığı (clickjacking), tür tahmini, bilgi sızıntısı | Güvenlik başlıkları: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; Production'da HSTS ve genel hata sayfası, demo bilgileri gizli | `Infrastructure/SecurityHeadersMiddleware.cs`, `Program.cs` |
 | **Hafta 14** · Üçüncü tarafa veri gitmesi (KVKK) | Yazı tipi Google Fonts yerine kendi sunucumuzda: öğrencinin IP adresi dışarıya gitmiyor | `wwwroot/lib/nunito/` |
+| **v1.1** · Formu değiştirerek kural dışı soru kaydetme (Doğru/Yanlış'a başka şık, ankete puan, uydurma tür) | Sunucu türe göre düzeltiyor (`Prepare`) ve doğruluyor; tür veritabanında CHECK ile sınırlı. Öğrenciye sadece tür gidiyor, doğru şık bilgisi yine yok | `QuestionTypeRules`, `QuizValidator`, `CK_Questions_Type` |
 
 ## Bilinen sınırlamalar / sonraki adımlar
 

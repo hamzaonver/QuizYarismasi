@@ -1,6 +1,6 @@
 # ER Diyagramı — QuizArena
 
-> Hafta 3 teslimi; Hafta 9 (`QuestionStartedAt`) ve Hafta 11 (`PowerCardUses`) ile güncellendi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
+> Hafta 3 teslimi; Hafta 9 (`QuestionStartedAt`), Hafta 11 (`PowerCardUses`) ve v1.1 (`Questions.Type`) ile güncellendi. Görsel hâli: [`er-diyagrami.png`](er-diyagrami.png). GitHub bu sayfadaki Mermaid kodunu otomatik çizer.
 
 ```mermaid
 erDiagram
@@ -45,6 +45,7 @@ erDiagram
         int OrderNo
         int TimeLimitSeconds
         int Points
+        int Type "0 coktan secmeli, 1 dogru-yanlis, 2 anket"
         datetime CreatedAt
     }
     ANSWER_OPTIONS {
@@ -103,7 +104,7 @@ erDiagram
 |---|---|---|
 | Kullanıcı | `Users` | Öğretmen ve öğrenci aynı tabloda; farkı `Role` sütunu |
 | Quiz | `Quizzes` | Öğretmenin hazırladığı soru seti |
-| Soru | `Questions` | Quizin soruları, sıra (`OrderNo`), süre ve puan |
+| Soru | `Questions` | Quizin soruları, sıra (`OrderNo`), süre, puan ve tür (`Type`, v1.1) |
 | Şık | `AnswerOptions` | Sorunun şıkları; doğru olan `IsCorrect = 1` |
 | Oturum | `QuizSessions` | Quizin sınıfta canlı oynatılması (katılım kodu ile) |
 | Katılımcı | `Participants` | Oturuma katılan kişi (takma ad, toplam puan) |
@@ -142,7 +143,7 @@ Her tabloda yapay (surrogate) birincil anahtar `Id` (otomatik artan tamsayı) ku
 
 - `Users.Role IN (1, 2)`
 - `Quizzes.DefaultTimeLimitSeconds BETWEEN 5 AND 300`
-- `Questions.TimeLimitSeconds BETWEEN 5 AND 300`, `Questions.Points BETWEEN 0 AND 5000`
+- `Questions.TimeLimitSeconds BETWEEN 5 AND 300`, `Questions.Points BETWEEN 0 AND 5000`, `Questions.Type IN (0, 1, 2)` (v1.1)
 
 ## Normalizasyon
 

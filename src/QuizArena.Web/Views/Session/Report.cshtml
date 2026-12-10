@@ -49,7 +49,7 @@
     <div class="stat-tile"><div class="stat-label">Ortalama puan</div><div class="stat-value">@Model.AverageScore.ToString("0")</div><div class="stat-note">en yüksek @Model.HighestScore</div></div>
     <div class="stat-tile"><div class="stat-label">Cevaplanma</div><div class="stat-value">%@Model.AnswerRatePercent.ToString("0")</div><div class="stat-note">boş bırakılmayan</div></div>
     <div class="stat-tile"><div class="stat-label">Ort. cevap süresi</div><div class="stat-value">@Model.AverageResponseSeconds.ToString("0.#", tr) sn</div></div>
-    <div class="stat-tile"><div class="stat-label">En zor soru</div><div class="stat-value" id="hardest-question">@(Model.HardestQuestionNo?.ToString() ?? "–")</div><div class="stat-note">@Model.AskedQuestionCount soru soruldu</div></div>
+    <div class="stat-tile"><div class="stat-label">En zor soru</div><div class="stat-value" id="hardest-question">@(Model.HardestQuestionNo?.ToString() ?? "–")</div><div class="stat-note">@Model.ScoredQuestionCount puanlı soru@(Model.Polls.Count > 0 ? $" + {Model.Polls.Count} anket" : "")</div></div>
 </div>
 
 @if (Model.Summary.Count > 0)
@@ -164,6 +164,34 @@
     </div>
     <p class="hint small mt-2 mb-0">Zorluk: doğru oranı %70 ve üstü <strong>Kolay</strong>, %40–70 <strong>Orta</strong>, %40 altı <strong>Zor</strong>. Soru metnine tıklayınca şıkların dağılımı açılır.</p>
 </div>
+
+@* ---------- v1.1: Anketler (doğru cevap yok; başarıya katılmıyor) ---------- *@
+@if (Model.Polls.Count > 0)
+{
+    <div class="qa-card mb-4" id="poll-results">
+        <h2 class="h5 fw-bold mb-1">📊 Anket sonuçları</h2>
+        <p class="small text-muted mb-3">Anketlerde doğru cevap ve puan yok; sınıf başarısına katılmaz. Yüzdeler oy verenlere göre.</p>
+        @foreach (var poll in Model.Polls)
+        {
+            <div class="mb-3">
+                <p class="fw-bold mb-2">@poll.No. soru · @poll.Text <span class="hint fw-normal">(@poll.AnsweredCount oy@(poll.BlankCount > 0 ? $", {poll.BlankCount} kişi oy vermedi" : ""))</span></p>
+                @foreach (var option in poll.Options)
+                {
+                    <div class="bar-row">
+                        <div class="bar-label">@option.Letter) @option.Text</div>
+                        <div class="bar-track">
+                            @if (option.Count > 0)
+                            {
+                                <div class="bar-seg seg-poll" style="width:@option.Percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%" title="@option.Text: @option.Count kişi"></div>
+                            }
+                        </div>
+                        <div class="bar-value">@option.Count kişi (%@option.Percent.ToString("0"))</div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
 
 @* ---------- Tablo: Öğrenciler ---------- *@
 <div class="qa-card">

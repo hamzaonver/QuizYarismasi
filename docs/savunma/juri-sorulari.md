@@ -55,7 +55,7 @@ Evet, yardımcı olarak. Her hafta ne için kullandığımı ve nasıl doğrulad
 ## Test
 
 **Nasıl test ettin?**
-3 seviye: 94 birim + entegrasyon testi (xUnit, gerçek migration'lı bellek içi SQLite), 99 kontrollük uçtan uca script, temiz kurulum testi. Business katmanı kapsamı ~%60, kritik kurallar (puan, güç kartı, rapor) tamamen test edildi.
+3 seviye: 118 birim + entegrasyon testi (xUnit, gerçek migration'lı bellek içi SQLite), 119 kontrollük uçtan uca script, temiz kurulum testi. Business katmanı kapsamı ~%60, kritik kurallar (puan, güç kartı, rapor) tamamen test edildi.
 
 **Testlerin bulduğu bir hata?**
 `ToLowerInvariant` Türkçe "İ"yi "i"ye çevirmiyordu; "HEPSİ" şıkkı yakalanmıyordu. `tr-TR` kültürüyle `TextHelper.Normalize` yazdım. 📂 `docs/hata-kaydi.md`
@@ -67,3 +67,11 @@ Tek sunucu + SQLite darboğaz olur. SQLite → SQL Server/PostgreSQL, SignalR i�
 
 **Yeniden yapsan neyi farklı yapardın?**
 Testleri ilk haftadan yazardım (13. haftada Türkçe harf hatası çıktı; erken yazsam erken bulurdum). Bir de soru bankası/etiket sistemi ve görselli soru eklerdim.
+
+## v1.1 — Kahoot'tan esinlenen etkinlikler
+
+**Kahoot'tan ne aldın, neden?**
+Doğru/Yanlış sorusu, Anket ve 🔥 cevap serisi. Amaç çeşitlilik: hep aynı tip soru dersi monotonlaştırıyor. Üçü de tek bir `Type` sütunu ve küçük bir hesap sınıfıyla mevcut yapıya oturdu. Puzzle ve yazılı cevap yeni bir cevap modeli istediği için sonraya kaldı. 📂 `docs/kahoot-analizi.md`
+
+**Anket neden başarıya katılmıyor, seri neden puan vermiyor?**
+Anketin doğru cevabı yok; katılsaydı herkes yanlış yapmış gibi görünürdü. Seriye bonus puan verilince alttaki öğrenciler küsüyor (Kahoot da bu yüzden kaldırdı); bizim hedefimiz teşvik, o yüzden seri sadece 🔥.

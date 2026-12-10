@@ -247,7 +247,16 @@ function renderLeaderboard(rows, myNickname) {
         score.className = "lb-score";
         score.textContent = row.score;
 
-        li.append(rank, name, score);
+        li.append(rank, name);
+        // v1.1: üst üste en az 2 doğru varsa 🔥 seri rozeti (sadece gösterim, puanı etkilemez)
+        if (row.streak >= 2) {
+            const streak = document.createElement("span");
+            streak.className = "lb-streak";
+            streak.title = row.streak + " soru üst üste doğru";
+            streak.textContent = "🔥" + row.streak;
+            li.append(streak);
+        }
+        li.append(score);
         list.appendChild(li);
     });
 }
@@ -275,5 +284,73 @@ function enableAnswerKeys(formId) {
             e.preventDefault();
             button.click();
         }
+    });
+}
+
+// ===== v1.1: Soru türü formu (Çoktan seçmeli / Doğru-Yanlış / Anket) =====
+// Kullanıcıya kolaylık: türe göre şıkları ve puan kutusunu düzenler.
+// Asıl kurallar sunucuda (QuestionTypeRules.Prepare + QuizValidator); burası sadece görünüm.
+function setupQuestionTypeForm(trueText, falseText) {
+    const choices = document.querySelectorAll('#type-choices input[name="Type"]');
+    if (choices.length === 0) return;
+    const rows = Array.from(document.querySelectorAll("#option-rows .option-row"));
+    const rowBox = document.getElementById("option-rows");
+    const addBtn = document.getElementById("add-option");
+    const points = document.getElementById("Points");
+    const pollHint = document.getElementById("poll-points-hint");
+    const optionsHint = document.getElementById("options-hint");
+    let lastPoints = points && points.value !== "0" ? points.value : "1000";
+
+    function apply(type) {
+        const textInputs = rows.map(r => r.querySelector("input[type=text]"));
+        // Önceki türün kilitlerini kaldır
+        textInputs.forEach(function (input) { input.readOnly = false; });
+        if (points) points.readOnly = false;
+        rowBox.classList.remove("no-correct");
+        if (addBtn) addBtn.classList.remove("d-none");
+        if (pollHint) pollHint.classList.add("d-none");
+
+        if (type === "1") { // Doğru / Yanlış
+            textInputs[0].value = trueText;
+            textInputs[1].value = falseText;
+            textInputs[0].readOnly = true;
+            textInputs[1].readOnly = true;
+            rows.forEach(function (row, i) {
+                row.classList.toggle("is-hidden", i >= 2);
+                if (i >= 2) row.querySelector("input[type=text]").value = "";
+            });
+            if (addBtn) addBtn.classList.add("d-none");
+            optionsHint.textContent = "(cümle doğruysa 'Doğru'yu, yanlışsa 'Yanlış'ı işaretle)";
+        } else {
+            // Doğru/Yanlış'tan geliyorsa hazır metinleri temizle, en az 4 kutu görünsün
+            if (textInputs[0].value === trueText && textInputs[1].value === falseText) {
+                textInputs[0].value = "";
+                textInputs[1].value = "";
+            }
+            rows.forEach(function (row, i) { if (i < 4) row.classList.remove("is-hidden"); });
+            if (type === "2") { // Anket
+                rowBox.classList.add("no-correct");
+                rows.forEach(function (row) { row.querySelector("input[type=radio]").checked = false; });
+                if (points) {
+                    if (points.value !== "0") lastPoints = points.value;
+                    points.value = "0";
+                    points.readOnly = true;
+                }
+                if (pollHint) pollHint.classList.remove("d-none");
+                optionsHint.textContent = "(2-6 şık, doğru cevap yok)";
+            } else {
+                optionsHint.textContent = "(2-6 şık, tek doğru cevap)";
+            }
+        }
+        // Anketten çıkınca eski puanı geri koy
+        if (type !== "2" && points && points.value === "0") points.value = lastPoints;
+
+        document.querySelectorAll("#type-choices .type-choice").forEach(function (label) {
+            label.classList.toggle("active", label.querySelector("input").value === type);
+        });
+    }
+
+    choices.forEach(function (radio) {
+        radio.addEventListener("change", function () { apply(radio.value); });
     });
 }

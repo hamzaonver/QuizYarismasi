@@ -1,5 +1,6 @@
 using QuizArena.Business.Common;
 using QuizArena.Business.Dtos;
+using QuizArena.Entities.Enums;
 
 namespace QuizArena.Business.Validation;
 
@@ -28,6 +29,13 @@ public static class QuizValidator
     {
         var errors = new List<string>();
         string text = (input.Text ?? "").Trim();
+
+        // v1.1: formdan uydurma bir tür numarası gelebilir
+        if (!QuestionTypeRules.IsValid(input.Type))
+        {
+            errors.Add("Geçersiz soru türü.");
+            return errors;
+        }
 
         if (text.Length == 0)
             errors.Add("Soru metni boş olamaz.");
@@ -58,10 +66,27 @@ public static class QuizValidator
             errors.Add("En fazla 6 şık girilebilir.");
 
         int correctCount = filled.Count(o => o.IsCorrect);
-        if (correctCount == 0)
-            errors.Add("Bir doğru cevap seçilmelidir.");
-        if (correctCount > 1)
-            errors.Add("Sadece bir şık doğru olabilir.");
+        if (input.Type == QuestionType.Poll)
+        {
+            // v1.1: Ankette doğru cevap olmaz (QuestionTypeRules.Prepare zaten sıfırlıyor, yine de kontrol)
+            if (correctCount > 0)
+                errors.Add("Anket sorusunda doğru cevap işaretlenmez.");
+            if (input.Points != 0)
+                errors.Add("Anket sorusu puansızdır.");
+        }
+        else
+        {
+            if (correctCount == 0)
+                errors.Add(input.Type == QuestionType.TrueFalse
+                    ? "Cümlenin doğru mu yanlış mı olduğunu seçmelisiniz."
+                    : "Bir doğru cevap seçilmelidir.");
+            if (correctCount > 1)
+                errors.Add("Sadece bir şık doğru olabilir.");
+        }
+
+        // v1.1: Doğru/Yanlış sorusunda tam iki şık olur
+        if (input.Type == QuestionType.TrueFalse && filled.Count != 2)
+            errors.Add("Doğru/Yanlış sorusunda sadece 'Doğru' ve 'Yanlış' şıkları olur.");
 
         if (filled.Any(o => o.Text!.Length > QuizRules.OptionTextMaxLength))
             errors.Add("Şık metni en fazla 200 karakter olabilir.");

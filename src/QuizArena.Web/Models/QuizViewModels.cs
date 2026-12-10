@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using QuizArena.Business.Dtos;
+using QuizArena.Entities.Enums;
 
 namespace QuizArena.Web.Models;
 
@@ -38,6 +39,10 @@ public class QuestionFormViewModel
     public int? QuestionId { get; set; } // null ise yeni soru
     public int? OrderNo { get; set; }
 
+    // v1.1: Soru türü (çoktan seçmeli / doğru-yanlış / anket)
+    [Display(Name = "Soru türü")]
+    public QuestionType Type { get; set; } = QuestionType.MultipleChoice;
+
     [Required(ErrorMessage = "Soru metni zorunludur.")]
     [StringLength(500, ErrorMessage = "Soru metni en fazla 500 karakter olabilir.")]
     [Display(Name = "Soru")]
@@ -68,6 +73,7 @@ public class QuestionFormViewModel
     {
         var dto = new QuestionInputDto
         {
+            Type = Type,
             Text = Text,
             TimeLimitSeconds = TimeLimitSeconds,
             Points = Points
@@ -89,7 +95,8 @@ public class QuestionFormViewModel
             OrderNo = question.OrderNo,
             Text = question.Text,
             TimeLimitSeconds = question.TimeLimitSeconds,
-            Points = question.Points
+            Points = question.Points,
+            Type = question.Type
         };
 
         for (int i = 0; i < question.Options.Count; i++)

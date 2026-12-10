@@ -8,7 +8,8 @@
 #        -> Hafta 7 canlı oturum -> Hafta 8 hata düzeltmeleri ve regresyon kontrolleri
 #        -> Hafta 9 gerçek zamanlı bağlantı ve cevap verme -> Hafta 10 yapay zekâ ile soru üretimi
 #        -> Hafta 11 süre bonuslu puan, lider tablosu ve güç kartları -> Hafta 12 sonuç raporu
-#        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik -> Hafta 15 final sürüm (v1.0.0)
+#        -> Hafta 14 sağlık kontrolü, güvenlik başlıkları, erişilebilirlik -> Hafta 15 final sürüm
+#        -> v1.1 Kahoot'tan esinlenen etkinlikler (Doğru/Yanlış, Anket, 🔥 cevap serisi)
 #        (Hafta 13: birim testleri ayrı: scripts\birim-testleri.bat)
 #
 # Çalıştırmak için: scripts\entegrasyon-testi.bat dosyasına çift tıkla.
@@ -263,7 +264,7 @@ try {
         Kontrol ($gecmis.Content -match "Entegrasyon Testi Quizi") "Öğrencinin 'Katıldığım oturumlar' listesinde oturum görünüyor"
 
         $ana = Sayfa "/" (YeniOturum)
-        Kontrol ($ana.Content -match "v1\.0\.0") "Sayfanın altında final sürüm numarası görünüyor (v1.0.0)"
+        Kontrol ($ana.Content -match "v1\.1\.0") "Sayfanın altında güncel sürüm numarası görünüyor (v1.1.0)"
 
         # -------------------------------------------------------
         Baslik "8) Hafta 9 - Gerçek zamanlı bağlantı ve cevap verme"
@@ -506,12 +507,112 @@ try {
             $sorunlu = @()
             foreach ($a in $grup.Adresler) {
                 $c = Sayfa $a $grup.Oturum
-                if ($c.StatusCode -ne 200 -or $c.Content -notmatch "v1\.0\.0") { $sorunlu += "$a ($($c.StatusCode))" }
+                if ($c.StatusCode -ne 200 -or $c.Content -notmatch "v1\.1\.0") { $sorunlu += "$a ($($c.StatusCode))" }
             }
-            Kontrol ($sorunlu.Count -eq 0) "$($grup.Ad): $($grup.Adresler.Count) ana sayfanın hepsi açılıyor ve v1.0.0 gösteriyor $($sorunlu -join ', ')"
+            Kontrol ($sorunlu.Count -eq 0) "$($grup.Ad): $($grup.Adresler.Count) ana sayfanın hepsi açılıyor ve v1.1.0 gösteriyor $($sorunlu -join ', ')"
         }
         $yok = Sayfa "/boyle-bir-sayfa-yok" (YeniOturum)
         Kontrol ($yok.StatusCode -eq 404) "Olmayan adres düzgün 404 sayfasına gidiyor"
+
+        # -------------------------------------------------------
+        Baslik "14) v1.1 - Kahoot'tan esinlenen etkinlikler (Doğru/Yanlış, Anket, cevap serisi)"
+        $demoQuizler = Sayfa "/Quiz" $ogretmen
+        Kontrol ($demoQuizler.Content -match "Karışık Etkinlikler") "Örnek veride yeni soru türlerini gösteren 'Karışık Etkinlikler' quizi var"
+
+        $f = Sayfa "/Quiz/Create" $ogretmenT
+        $q14 = Gonder "/Quiz/Create" @{ Title = "v1.1 Etkinlik Quizi"; Description = "Otomatik test"; DefaultTimeLimitSeconds = 20
+                                        __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        $quiz14 = (Adres $q14).Split("/")[-1]
+        Kontrol ($q14.Content -match 'id="add-true-false"' -and $q14.Content -match 'id="add-poll"') "Quiz sayfasında '+ Doğru / Yanlış' ve '+ Anket' butonları var"
+
+        $tfForm = Sayfa "/Quiz/AddQuestion?quizId=$quiz14&type=1" $ogretmenT
+        Kontrol ($tfForm.Content -match 'value="Doğru"' -and $tfForm.Content -match 'value="Yanlış"' -and $tfForm.Content -match 'type-choice active') "Doğru/Yanlış formu şıkları hazır getiriyor"
+
+        # Formdaki şık metinleri değiştirilmiş olsa bile sunucu "Doğru" / "Yanlış" yapıyor
+        $tf = Gonder "/Quiz/AddQuestion?quizId=$quiz14" @{ Type = 1; Text = "Güneş bir yıldızdır."; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "HILE"; "Options[1]" = "Baska"; "Options[2]" = "Fazla sik"; CorrectIndex = 0
+                    __RequestVerificationToken = (Anahtar $tfForm.Content) } $ogretmenT
+        Kontrol ($tf.Content -match "Doğru / Yanlış" -and $tf.Content -notmatch "HILE" -and $tf.Content -notmatch "Fazla sik") "Doğru/Yanlış sorusu eklendi; şıklar sunucuda 'Doğru' ve 'Yanlış' yapıldı"
+
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz14&type=1" $ogretmenT
+        $tfBos = Gonder "/Quiz/AddQuestion?quizId=$quiz14" @{ Type = 1; Text = "Seçimsiz cümle"; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "Doğru"; "Options[1]" = "Yanlış"; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($tfBos.Content -match "doğru mu yanlış mı olduğunu seçmelisiniz") "Doğru/Yanlış sorusunda cevap seçilmezse kaydedilmiyor"
+
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz14&type=2" $ogretmenT
+        Kontrol ($f.Content -match 'id="poll-points-hint"' -and $f.Content -match 'id="option-rows" class="no-correct"') "Anket formu: puan 0, doğru cevap işareti yok"
+        # Formdan "doğru" ve puan gelse bile anket puansız ve doğrusuz kaydediliyor
+        $anket = Gonder "/Quiz/AddQuestion?quizId=$quiz14" @{ Type = 2; Text = "En sevdiğin hayvan hangisi?"; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "Kedi"; "Options[1]" = "Köpek"; "Options[2]" = "Kuş"; CorrectIndex = 1
+                    __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($anket.Content -match "📊 Anket" -and $anket.Content -match "puansız") "Anket sorusu eklendi (puansız, doğru cevap yok)"
+
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz14" $ogretmenT
+        $uydurma = Gonder "/Quiz/AddQuestion?quizId=$quiz14" @{ Type = 7; Text = "Uydurma tür"; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "A"; "Options[1]" = "B"; CorrectIndex = 0; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+        Kontrol ($uydurma.Content -match "Geçersiz soru türü") "Uydurma soru türü (7) reddediliyor"
+
+        $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz14" $ogretmenT
+        $null = Gonder "/Quiz/AddQuestion?quizId=$quiz14" @{ Text = "2 + 2 kaçtır?"; TimeLimitSeconds = 20; Points = 1000
+                    "Options[0]" = "3"; "Options[1]" = "4"; CorrectIndex = 1; __RequestVerificationToken = (Anahtar $f.Content) } $ogretmenT
+
+        # Oturum: 1) Doğru/Yanlış  2) Anket  3) Çoktan seçmeli
+        $d = Sayfa "/Quiz/Details/$quiz14" $ogretmenT
+        $y = Gonder "/Quiz/Publish/$quiz14`?publish=true" @{ __RequestVerificationToken = (Anahtar $d.Content) } $ogretmenT
+        $h14 = Gonder "/Session/Create?quizId=$quiz14" @{ __RequestVerificationToken = (Anahtar $y.Content) } $ogretmenT
+        $s14 = (Adres $h14).Split("/")[-1]
+        $kod14 = ""
+        if ($h14.Content -match 'id="join-code">([A-Z0-9]{6})<') { $kod14 = $matches[1] }
+        foreach ($o in @(@{ S = $ogrenciA; Ad = "Ali" }, @{ S = $ogrenciB; Ad = "Ayse" })) {
+            $pn = Sayfa "/Student" $o.S
+            $null = Gonder "/Student/Join" @{ "Join.JoinCode" = $kod14; "Join.Nickname" = $o.Ad; __RequestVerificationToken = (Anahtar $pn.Content) } $o.S
+        }
+        $h = Sayfa "/Session/Host/$s14" $ogretmenT
+        $null = Gonder "/Session/Start/$s14" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+
+        $oyunA = Sayfa "/Student/Play/$s14" $ogrenciA
+        Kontrol ($oyunA.Content -match 'id="question-type"' -and $oyunA.Content -match "Doğru mu, yanlış mı" -and $oyunA.Content -notmatch "IsCorrect") "Öğrenci Doğru/Yanlış sorusunu görüyor (doğru cevap bilgisi yok)"
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 0; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        $oyunB = Sayfa "/Student/Play/$s14" $ogrenciB
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+
+        $h = Sayfa "/Session/Host/$s14" $ogretmenT
+        $null = Gonder "/Session/Next/$s14" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s14" $ogrenciA
+        Kontrol ($oyunA.Content -match "Anket: doğru cevap yok" -and $oyunA.Content -notmatch 'id="power-cards"') "Ankette öğrenciye 'doğru cevap yok' yazıyor, güç kartı gösterilmiyor"
+        $puanOnce = -1
+        if ($oyunA.Content -match 'id="my-score">(\d+)<') { $puanOnce = [int]$matches[1] }
+        $kart = Gonder "/Student/UsePowerCard/$s14" @{ cardType = 1; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        Kontrol ($kart.Content -match "Anket sorularında puan olmadığı için") "Ankette güç kartı (2x) sunucuda da reddediliyor"
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $kart.Content) } $ogrenciA
+        $oyunB = Sayfa "/Student/Play/$s14" $ogrenciB
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+        $hAnket = Sayfa "/Session/Host/$s14" $ogretmenT
+        Kontrol ($hAnket.Content -match 'id="poll-closed"' -and $hAnket.Content -notmatch "Doğru cevap: ") "Öğretmen ekranında anket kapanınca 'doğru cevap' değil dağılım gösteriliyor"
+
+        $null = Gonder "/Session/Next/$s14" @{ __RequestVerificationToken = (Anahtar $hAnket.Content) } $ogretmenT
+        $oyunA = Sayfa "/Student/Play/$s14" $ogrenciA
+        Kontrol ($oyunA.Content -match "bir anketti" -and $oyunA.Content -match "Senin seçimin: Köpek") "Anket sonrası öğrenciye puansız teşekkür mesajı ve kendi seçimi gösteriliyor"
+        $puanSonra = -2
+        if ($oyunA.Content -match 'id="my-score">(\d+)<') { $puanSonra = [int]$matches[1] }
+        Kontrol ($puanOnce -gt 0 -and $puanOnce -eq $puanSonra) "Anket öğrencinin puanını değiştirmedi ($puanOnce -> $puanSonra)"
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunA.Content) } $ogrenciA
+        $oyunB = Sayfa "/Student/Play/$s14" $ogrenciB
+        $null = Gonder "/Student/Answer/$s14" @{ optionIndex = 1; __RequestVerificationToken = (Anahtar $oyunB.Content) } $ogrenciB
+        $lb = Invoke-RestMethod "$url/Student/Leaderboard/$s14" -WebSession $ogrenciA
+        $aliSatir = $lb.top | Where-Object { $_.nickname -eq "Ali" }
+        Kontrol ($aliSatir.streak -eq 2) "Lider tablosunda Ali'nin serisi 🔥2 (anket seriyi bozmadı)"
+
+        $h = Sayfa "/Session/Host/$s14" $ogretmenT
+        $null = Gonder "/Session/Next/$s14" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
+        $sonA = Sayfa "/Student/Play/$s14" $ogrenciA
+        Kontrol ($sonA.Content -match "2 soru üst üste doğru" -and $sonA.Content -match 'id="best-streak"') "Öğrenci 🔥 cevap serisini ve en uzun serisini görüyor"
+        Kontrol ($sonA.Content -match "2 sorudan" -and $sonA.Content -match "tanesini bildin") "Özette anket sayılmıyor (2 puanlı sorudan)"
+        $sonB = Sayfa "/Student/Play/$s14" $ogrenciB
+        Kontrol ($sonB.Content -notmatch 'id="best-streak"') "Serisi olmayan öğrenciye seri mesajı gösterilmiyor (kimse kötü hissetmesin)"
+        $rapor14 = Sayfa "/Session/Report/$s14" $ogretmenT
+        Kontrol ($rapor14.Content -match 'id="poll-results"' -and $rapor14.Content -match "Köpek" -and $rapor14.Content -match "2 kişi \(%100\)") "Raporda anket sonuçları ayrı bölümde (Köpek: 2 kişi, %100)"
+        Kontrol ($rapor14.Content -match 'id="class-success">%75<') "Sınıf başarısına anket katılmıyor: 4 cevaptan 3 doğru = %75"
     }
 }
 catch {

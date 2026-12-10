@@ -59,6 +59,8 @@ public class QuizArenaDbContext : DbContext
             {
                 t.HasCheckConstraint("CK_Questions_TimeLimit", "\"TimeLimitSeconds\" BETWEEN 5 AND 300");
                 t.HasCheckConstraint("CK_Questions_Points", "\"Points\" BETWEEN 0 AND 5000");
+                // v1.1: sadece tanımlı soru türleri (0 = çoktan seçmeli, 1 = doğru/yanlış, 2 = anket)
+                t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2)");
             });
             e.Property(q => q.Text).IsRequired().HasMaxLength(500);
 

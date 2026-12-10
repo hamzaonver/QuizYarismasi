@@ -13,6 +13,7 @@ public class SessionReportDto
     public int ParticipantCount { get; set; }
     public int QuestionCount { get; set; }      // quizdeki soru sayısı
     public int AskedQuestionCount { get; set; } // oturumda gerçekten sorulan (erken bitirilirse az olur)
+    public int ScoredQuestionCount { get; set; } // v1.1: sorulanlardan puanlı olanlar (anketler hariç)
 
     // Sınıf geneli
     public double AverageScore { get; set; }
@@ -27,6 +28,9 @@ public class SessionReportDto
     public List<QuestionReportDto> Questions { get; set; } = new();
     public List<StudentReportDto> Students { get; set; } = new();
     public List<int> SuccessHistogram { get; set; } = new(); // 0-20, 20-40, 40-60, 60-80, 80-100 aralığındaki öğrenci sayısı
+
+    // v1.1: Anket soruları ayrı gösteriliyor (doğru cevapları yok, başarıya katılmıyor)
+    public List<PollReportDto> Polls { get; set; } = new();
 
     public List<string> Summary { get; set; } = new();  // kısa yorum cümleleri
     public List<string> DataNotes { get; set; } = new(); // eksik veri uyarıları
@@ -46,6 +50,17 @@ public class QuestionReportDto
     public string CorrectOptionText { get; set; } = string.Empty;
     public List<OptionStatDto> Options { get; set; } = new();
     public string? CommonMistake { get; set; }   // en çok seçilen yanlış şık (kavram yanılgısı ipucu)
+}
+
+// v1.1: Anket sorusunun sonucu (hangi şıkkı kaç kişi seçti)
+public class PollReportDto
+{
+    public int No { get; set; }          // quizdeki sırası
+    public string Text { get; set; } = string.Empty;
+    public int AnsweredCount { get; set; }
+    public int BlankCount { get; set; }
+    public List<OptionStatDto> Options { get; set; } = new();
+    public string? TopChoice { get; set; } // en çok seçilen şık (eşitlik varsa null)
 }
 
 public class OptionStatDto

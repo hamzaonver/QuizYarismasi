@@ -16,9 +16,17 @@ public static class DbInitializer
         else
             await db.Database.EnsureCreatedAsync();
 
-        // Örnek veri istenmiyorsa ya da zaten kullanıcı varsa bir şey yapma
-        if (!seedDemoData || await db.Users.AnyAsync())
+        // Örnek veri istenmiyorsa bir şey yapma
+        if (!seedDemoData)
             return;
+
+        // Zaten kullanıcı varsa ana örnek veriyi tekrar ekleme; sadece v1.1 örnek quizi eksikse ekle
+        // (önceden kurulmuş bilgisayarlarda da yeni soru türleri denenebilsin)
+        if (await db.Users.AnyAsync())
+        {
+            await AddMixedActivitiesQuizAsync(db);
+            return;
+        }
 
         // ----- Kullanıcılar -----
         var teacher1 = new User { FullName = "Demo Öğretmen", Email = "ogretmen@quizarena.test", PasswordHash = hashPassword("Ogretmen123!"), Role = UserRole.Teacher };
@@ -131,6 +139,47 @@ public static class DbInitializer
         }
 
         await db.SaveChangesAsync();
+
+        // v1.1: Karışık etkinlik quizi (Doğru/Yanlış + Anket)
+        await AddMixedActivitiesQuizAsync(db);
+    }
+
+    // v1.1: Yeni soru türlerini gösteren örnek quiz. Demo öğretmen varsa ve bu quiz yoksa eklenir.
+    public const string MixedQuizTitle = "Karışık Etkinlikler: Doğa ve Hayvanlar";
+
+    private static async Task AddMixedActivitiesQuizAsync(QuizArenaDbContext db)
+    {
+        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Email == "ogretmen@quizarena.test");
+        if (teacher == null || await db.Quizzes.AnyAsync(q => q.Title == MixedQuizTitle))
+            return;
+
+        var quiz = new Quiz
+        {
+            TeacherId = teacher.Id,
+            Title = MixedQuizTitle,
+            Description = "v1.1 soru türleri: çoktan seçmeli, doğru/yanlış ve anket bir arada.",
+            DefaultTimeLimitSeconds = 20,
+            IsPublished = true
+        };
+        quiz.Questions.Add(CreateQuestion(1, "Hangi hayvan memelidir?", 20, 2, "Kartal", "Kurbağa", "Yunus", "Köpekbalığı"));
+        quiz.Questions.Add(CreateTrueFalse(2, "Bitkiler besinlerini fotosentezle üretir.", 10, true));
+        quiz.Questions.Add(CreateTrueFalse(3, "Örümcekler böcektir.", 10, false));
+        var poll = CreateQuestion(4, "Bir hayvan olsaydın hangisi olmak isterdin?", 20, -1, "Kartal 🦅", "Yunus 🐬", "Aslan 🦁", "Kaplumbağa 🐢");
+        poll.Type = QuestionType.Poll; // anket: doğru cevap yok, puan yok
+        poll.Points = 0;
+        quiz.Questions.Add(poll);
+        quiz.Questions.Add(CreateTrueFalse(5, "Arılar bal yapar.", 10, true));
+
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+    }
+
+    // v1.1: Doğru/Yanlış sorusu. Şıklar her zaman "Doğru" ve "Yanlış".
+    private static Question CreateTrueFalse(int order, string text, int seconds, bool statementIsTrue)
+    {
+        var question = CreateQuestion(order, text, seconds, statementIsTrue ? 0 : 1, "Doğru", "Yanlış");
+        question.Type = QuestionType.TrueFalse;
+        return question;
     }
 
     // Yardımcı metot: soru ve şıklarını oluşturur. correctIndex = doğru şıkkın sırası (0'dan başlar)

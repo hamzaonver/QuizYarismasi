@@ -188,6 +188,9 @@ namespace QuizArena.Data.Migrations
                     b.Property<int>("TimeLimitSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("QuizId", "OrderNo");
@@ -197,6 +200,8 @@ namespace QuizArena.Data.Migrations
                             t.HasCheckConstraint("CK_Questions_Points", "\"Points\" BETWEEN 0 AND 5000");
 
                             t.HasCheckConstraint("CK_Questions_TimeLimit", "\"TimeLimitSeconds\" BETWEEN 5 AND 300");
+
+                            t.HasCheckConstraint("CK_Questions_Type", "\"Type\" IN (0, 1, 2)");
                         });
                 });
 

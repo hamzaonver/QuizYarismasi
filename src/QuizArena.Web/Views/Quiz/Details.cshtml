@@ -89,10 +89,13 @@
     <h2 class="h4 fw-bold mb-0">Sorular</h2>
     @if (canEditQuestions)
     {
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap justify-content-end">
             @* Hafta 10: yapay zekâ ile otomatik soru üretimi *@
             <a class="btn btn-outline-primary" asp-controller="Ai" asp-action="Generate" asp-route-quizId="@Model.Id">🤖 AI ile soru üret</a>
             <a class="btn btn-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id">+ Soru ekle</a>
+            @* v1.1: Kahoot'tan esinlenen hızlı soru türleri *@
+            <a class="btn btn-outline-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id" asp-route-type="@((int)QuestionType.TrueFalse)" id="add-true-false">⚖️ Doğru / Yanlış</a>
+            <a class="btn btn-outline-primary" asp-action="AddQuestion" asp-route-quizId="@Model.Id" asp-route-type="@((int)QuestionType.Poll)" id="add-poll">📊 Anket</a>
         </div>
     }
 </div>
@@ -116,8 +119,12 @@
             <div class="flex-grow-1">
                 <div class="d-flex flex-wrap justify-content-between gap-2">
                     <p class="fw-bold mb-1">@question.Text</p>
-                    <span class="text-muted small text-nowrap">⏱ @question.TimeLimitSeconds sn · ★ @question.Points puan</span>
+                    <span class="text-muted small text-nowrap">⏱ @question.TimeLimitSeconds sn · @(question.Type == QuestionType.Poll ? "puansız" : $"★ {question.Points} puan")</span>
                 </div>
+                @if (question.Type != QuestionType.MultipleChoice)
+                {
+                    <span class="type-badge type-@((int)question.Type) mb-2">@QuestionTypeRules.Icon(question.Type) @QuestionTypeRules.Name(question.Type)</span>
+                }
 
                 <ul class="option-list">
                     @for (var oi = 0; oi < question.Options.Count; oi++)

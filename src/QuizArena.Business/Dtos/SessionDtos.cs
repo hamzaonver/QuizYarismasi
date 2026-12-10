@@ -34,6 +34,9 @@ public class LiveQuestionDto
     public List<string> Options { get; set; } = new();
     // Hafta 9: Sorunun bitmesine kaç saniye kaldı (sunucunun saatine göre hesaplanıyor)
     public int RemainingSeconds { get; set; }
+    // v1.1: Soru türü (ekranda rozet olarak gösteriliyor). Doğru cevap bilgisi hâlâ YOK.
+    public QuestionType Type { get; set; }
+    public bool IsPoll => Type == QuestionType.Poll;
 }
 
 // ===== Öğretmen ekranı =====
@@ -91,7 +94,11 @@ public class StudentSessionDto
 
     // Hafta 12: Oturum bitince öğrencinin kendi özeti
     public int MyCorrectCount { get; set; }
-    public int AskedQuestionCount { get; set; }
+    public int AskedQuestionCount { get; set; } // v1.1: sadece puanlı sorular (anketler hariç)
+
+    // v1.1: Cevap serisi (üst üste doğru). Sadece gösterim, ek puan yok.
+    public int MyStreak { get; set; }
+    public int MyBestStreak { get; set; }
 }
 
 // Hafta 11: Lider tablosundaki bir satır
@@ -104,6 +111,7 @@ public class LeaderboardEntryDto
     public int CorrectCount { get; set; }
     public long CorrectTimeMs { get; set; } // eşitlikte hızlı olan önde
     public DateTime JoinedAt { get; set; }
+    public int Streak { get; set; } // v1.1: üst üste doğru sayısı (🔥), sıralamayı etkilemez
 }
 
 // Hafta 11: Öğrencinin ekranındaki bir güç kartı
@@ -126,6 +134,9 @@ public class AnswerFeedbackDto
     // Hafta 11: puanın parçaları (taban + hız bonusu, 2x)
     public int SpeedBonus { get; set; }
     public bool Doubled { get; set; }
+    // v1.1: Anket sorusuydu (doğru/yanlış yok, puan yok)
+    public bool IsPoll { get; set; }
+    public string? MyChoiceText { get; set; } // ankette ne seçtiği
 }
 
 // Hafta 9: Cevap kaydedilince öğretmen ekranına "kaç kişi cevapladı" bilgisini yollamak için

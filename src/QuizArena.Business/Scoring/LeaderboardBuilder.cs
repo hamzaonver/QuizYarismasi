@@ -1,5 +1,6 @@
 using QuizArena.Business.Dtos;
 using QuizArena.Entities;
+using QuizArena.Entities.Enums;
 
 namespace QuizArena.Business.Scoring;
 
@@ -16,10 +17,14 @@ public static class LeaderboardBuilder
 {
     public static List<LeaderboardEntryDto> Build(QuizSession session, int? hiddenQuestionId)
     {
+        // v1.1: Seri için sorulmuş (ve kapanmış) puanlı sorular, sırasıyla
+        var streakQuestions = GetStreakQuestionIds(session, hiddenQuestionId);
+
         var rows = new List<LeaderboardEntryDto>();
         foreach (var p in session.Participants)
         {
             var visibleAnswers = p.Answers.Where(a => a.QuestionId != hiddenQuestionId).ToList();
+            var correctIds = visibleAnswers.Where(a => a.IsCorrect).Select(a => a.QuestionId).ToHashSet();
             rows.Add(new LeaderboardEntryDto
             {
                 ParticipantId = p.Id,
@@ -27,7 +32,8 @@ public static class LeaderboardBuilder
                 Score = visibleAnswers.Sum(a => a.PointsAwarded),
                 CorrectCount = visibleAnswers.Count(a => a.IsCorrect),
                 CorrectTimeMs = visibleAnswers.Where(a => a.IsCorrect).Sum(a => (long)a.ResponseTimeMs),
-                JoinedAt = p.JoinedAt
+                JoinedAt = p.JoinedAt,
+                Streak = StreakCalculator.Calculate(streakQuestions.Select(id => correctIds.Contains(id))).Current
             });
         }
 
@@ -46,5 +52,20 @@ public static class LeaderboardBuilder
             ordered[i].Rank = sameAsPrevious ? ordered[i - 1].Rank : i + 1;
         }
         return ordered;
+    }
+
+    // v1.1: Seriye sayılacak sorular: şu ana kadar sorulmuş, kapanmış (gizli değil) ve puanlı olanlar.
+    // Anket soruları seriyi ne artırır ne bozar.
+    public static List<int> GetStreakQuestionIds(QuizSession session, int? hiddenQuestionId)
+    {
+        if (session.Status == SessionStatus.Waiting || session.Quiz == null)
+            return new List<int>();
+
+        return session.Quiz.Questions
+            .OrderBy(q => q.OrderNo)
+            .Take(session.CurrentQuestionIndex + 1)
+            .Where(q => q.Id != hiddenQuestionId && q.Type != QuestionType.Poll)
+            .Select(q => q.Id)
+            .ToList();
     }
 }

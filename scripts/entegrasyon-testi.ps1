@@ -678,8 +678,11 @@ try {
         $f = Sayfa "/Quiz/AddQuestion?quizId=$quiz15" $ogretmenT
         $alanlar.__RequestVerificationToken = (Anahtar $f.Content)
         $resimli = GonderDosyali "/Quiz/AddQuestion?quizId=$quiz15" $alanlar "Image" $png $ogretmenT
+        # Not: Windows PowerShell 5.1'deki HttpClient yönlendirmeyi her zaman takip etmiyor,
+        # bu yüzden sonucu yükleme cevabından değil, quiz detay sayfasından okuyoruz.
+        $detay = Sayfa "/Quiz/Details/$quiz15" $ogretmenT
         $resimYolu = ""
-        if ($resimli.Content -match 'src="(/uploads/sorular/[a-f0-9]{32}\.png)"') { $resimYolu = $matches[1] }
+        if ($detay.Content -match 'src="(/uploads/sorular/[a-f0-9]{32}\.png)"') { $resimYolu = $matches[1] }
         $resimIstek = if ($resimYolu) { Invoke-WebRequest "$url$resimYolu" -UseBasicParsing } else { $null }
         Kontrol ($resimYolu -ne "" -and $resimIstek.StatusCode -eq 200) "Gerçek PNG yüklendi, rastgele adla kaydedildi ve açılıyor ($resimYolu)"
         Remove-Item $png, $sahte -ErrorAction SilentlyContinue
@@ -702,7 +705,8 @@ try {
         $h = Sayfa "/Session/Host/$s15" $ogretmenT
         Kontrol ($h.Content -match "Kırmızı Takım:</strong> Ali, Mehmet" -and $h.Content -match "Mavi Takım:</strong> Ayse") "Öğrenciler katılım sırasına göre dengeli dağıtıldı (Kırmızı: Ali, Mehmet · Mavi: Ayse)"
         $bekle = Sayfa "/Student/Play/$s15" $ogrenciB
-        Kontrol ($bekle.Content -match "Takımın: 🔵 Mavi Takım") "Öğrenci bekleme salonunda takımını görüyor"
+        # Emoji (🔵) Razor'da &#x1F535; diye kodlanıyor; eski .NET Framework bunu her zaman çözmüyor, o yüzden ikonu atlıyoruz
+        Kontrol ($bekle.Content -match "Takımın: .{0,12}Mavi Takım") "Öğrenci bekleme salonunda takımını görüyor"
 
         Start-Sleep -Seconds 11 # hız sınırı sayacı sıfırlansın (önceki bölümler)
         $null = Gonder "/Session/Start/$s15" @{ __RequestVerificationToken = (Anahtar $h.Content) } $ogretmenT
